@@ -294,7 +294,7 @@ func (runner *Runner) Recover(
 	})
 	var migration Migration
 	if migrationIndex >= 0 {
-		migration = available[migrationIndex]
+		migration = available[migrationIndex] //nolint:nilaway // IndexFunc found migrationIndex in available, so available is non-empty
 	}
 	if migration.Version() == 0 || migration.Checksum() != recovery.Checksum() {
 		return RecoveryResult{}, ErrRecoveryMismatch

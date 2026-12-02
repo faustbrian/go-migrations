@@ -192,6 +192,9 @@ func TestAdapterRedactsExecutionFailuresAndRejectsInvalidCalls(t *testing.T) {
 
 func assertExecutionErrorRedacted(t *testing.T, err error, sensitive error) {
 	t.Helper()
+	if err == nil {
+		t.Fatal("execution unexpectedly succeeded")
+	}
 
 	if !errors.Is(err, migrations.ErrExecutionFailed) {
 		t.Fatalf("execution error = %v, want ErrExecutionFailed", err)
@@ -362,5 +365,5 @@ func onlyContextCauses(err error) bool {
 	if cause := errors.Unwrap(err); cause != nil {
 		return onlyContextCauses(cause)
 	}
-	return err == context.Canceled || err == context.DeadlineExceeded
+	return err == context.Canceled || err == context.DeadlineExceeded //nolint:errorlint // the direct context sentinels are the asserted causes after unwrapping
 }

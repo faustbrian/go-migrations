@@ -214,7 +214,7 @@ func TestRunnerRedactsBaselineFingerprintsFromObserver(t *testing.T) {
 			failed = event
 		}
 	}
-	if failed.Err() != migrations.ErrBaselineMismatch || strings.Contains(failed.Err().Error(), want.String()) || strings.Contains(failed.Err().Error(), actual.String()) {
+	if failed.Err() != migrations.ErrBaselineMismatch || strings.Contains(failed.Err().Error(), want.String()) || strings.Contains(failed.Err().Error(), actual.String()) { //nolint:errorlint // the observer must receive exactly the redacted sentinel
 		t.Fatalf("failed baseline observer error = %v, want redacted ErrBaselineMismatch", failed.Err())
 	}
 }

@@ -5,6 +5,12 @@ and Semantic Versioning.
 
 ## Unreleased
 
+### Changed
+
+- Release a fresh-install session on a cleanup context derived from the
+  caller's context without its cancellation, instead of a new background
+  context, for the Golib lint floor. Cleanup still runs after cancellation.
+
 ## 4.0.1 - 2026-11-01
 
 ### Fixed

@@ -96,12 +96,12 @@ func TestTransactionalOperationsPreserveExplicitRollbackFailure(t *testing.T) {
 					if statement {
 						original = migrations.ErrExecutionFailed
 					}
-					if !errors.Is(err, original) || errors.Is(err, sql.ErrTxDone) || errors.Is(err, cleanupFailure) != (cleanup == cleanupFailure) {
+					if !errors.Is(err, original) || errors.Is(err, sql.ErrTxDone) || errors.Is(err, cleanupFailure) != (cleanup == cleanupFailure) { //nolint:errorlint // cleanup and cleanupFailure are the same test variable; identity selects the case
 						t.Fatalf("operation/cleanup causes were not preserved: %v", err)
 					}
 					assertPrivateFailureRedacted(t, err)
 					mock.ExpectQuery("pg_advisory_unlock").WillReturnRows(sqlmock.NewRows([]string{"unlocked"}).AddRow(true))
-					if cleanup == cleanupFailure {
+					if cleanup == cleanupFailure { //nolint:errorlint // cleanup and cleanupFailure are the same test variable; identity selects the case
 						mock.ExpectClose()
 					}
 					if err := session.Release(context.Background()); err != nil {
