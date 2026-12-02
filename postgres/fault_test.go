@@ -43,7 +43,7 @@ func TestDatabaseFailureKeepsClassificationOutOfCauseTree(t *testing.T) {
 		if !errors.Is(err, ErrDatabaseOperationFailed) || !errors.Is(err, cause) {
 			t.Fatal("stable or original cause classification was lost")
 		}
-		if errors.Unwrap(err) != cause {
+		if errors.Unwrap(err) != cause { //nolint:errorlint // the single original cause must be exactly the unwrapped error
 			t.Error("classification marker obscured the original single cause")
 		}
 		for _, format := range []string{"%s", "%q", "%v", "%+v", "%#v"} {

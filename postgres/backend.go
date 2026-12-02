@@ -260,7 +260,7 @@ func (session *session) Prepare(ctx context.Context) error {
 	}
 	// Only Row.Scan's plain empty-result sentinel proves absence; a joined
 	// driver failure must not authorize creation or lose its independent cause.
-	if err != sql.ErrNoRows {
+	if err != sql.ErrNoRows { //nolint:errorlint // only Row.Scan's plain empty-result sentinel proves absence; a joined driver failure must not match
 		return databaseContextFailure(operationCtx, "discover migration ledger", err)
 	}
 	if _, err := session.connection.ExecContext(operationCtx, ledgerSQL(createLedgerSQL, session.namespace)); err != nil {

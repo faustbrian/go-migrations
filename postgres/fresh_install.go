@@ -85,7 +85,7 @@ func (backend *Backend) InstallFresh(ctx context.Context, history []migrations.M
 	session := owned.(*session) // Acquire above creates only the native session.
 	committed := false
 	defer func() {
-		cleanup, stop := context.WithTimeout(context.Background(), statementTimeoutResetLimit)
+		cleanup, stop := context.WithTimeout(context.WithoutCancel(ctx), statementTimeoutResetLimit)
 		defer stop()
 		if releaseErr := session.Release(cleanup); releaseErr != nil {
 			records = nil
