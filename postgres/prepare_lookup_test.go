@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
+	"github.com/jackc/pgx/v5"
 )
 
 func TestSessionPrepareUsesOnlySelectedExistingTable(t *testing.T) {
