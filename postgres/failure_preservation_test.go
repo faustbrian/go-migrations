@@ -106,7 +106,7 @@ func TestTransactionalOperationsPreserveExplicitRollbackFailure(t *testing.T) {
 					if err := session.Release(context.Background()); err != nil {
 						t.Fatal(err)
 					}
-					if discarded := database.Discarded == 1; discarded != (cleanup == cleanupFailure) || database.Released+database.Discarded != 1 {
+					if discarded := database.Discarded == 1; discarded != (cleanup == cleanupFailure) || database.Released+database.Discarded != 1 { //nolint:errorlint // cleanup selects the scripted case by identity
 						t.Fatalf("uncertain rollback discarded=%d released=%d", database.Discarded, database.Released)
 					}
 					assertExpectations(t, mock)

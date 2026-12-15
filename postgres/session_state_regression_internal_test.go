@@ -302,7 +302,7 @@ func (connection *stateConnection) QueryRow(_ context.Context, query string, arg
 		return stateRow{values: []any{true}}
 	case strings.HasPrefix(query, "UPDATE public.migrations"):
 		if !connection.recoveryStartedAt.IsZero() {
-			finishedAt := args[0].(time.Time)
+			finishedAt := args[0].(time.Time) //nolint:nilaway // the modeled UPDATE always binds its finish time first
 			duration := finishedAt.UnixMilli() - connection.recoveryStartedAt.UnixMilli()
 			if strings.Contains(query, "floor(EXTRACT(EPOCH FROM ($1 - started_at)) * 1000)) <= $4") && duration > args[3].(int64) {
 				return stateRow{}

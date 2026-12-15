@@ -275,7 +275,7 @@ func (expectation *MockExpectation) mismatch(call mockCall, query string, args [
 	if expectation.checkArgs {
 		for index, want := range expectation.args {
 			if _, ok := want.(anyMockArg); !ok && !reflect.DeepEqual(want, args[index]) {
-				return fmt.Sprintf("argument %d = %#v, want %#v", index+1, args[index], want)
+				return fmt.Sprintf("argument %d = %#v, want %#v", index+1, args[index], want) //nolint:nilaway // checkArgs already required len(args) == len(expectation.args)
 			}
 		}
 	}
@@ -488,6 +488,13 @@ func assignMockValue(dest, value any) error {
 		case reflect.Slice, reflect.Pointer, reflect.Interface, reflect.Map:
 			element.Set(reflect.Zero(element.Type()))
 			return nil
+		case reflect.Invalid, reflect.Bool, reflect.Int, reflect.Int8, reflect.Int16,
+			reflect.Int32, reflect.Int64, reflect.Uint, reflect.Uint8, reflect.Uint16,
+			reflect.Uint32, reflect.Uint64, reflect.Uintptr, reflect.Float32,
+			reflect.Float64, reflect.Complex64, reflect.Complex128, reflect.Array,
+			reflect.Chan, reflect.Func, reflect.String, reflect.Struct,
+			reflect.UnsafePointer:
+			return fmt.Errorf("cannot scan NULL into %s", element.Type())
 		default:
 			return fmt.Errorf("cannot scan NULL into %s", element.Type())
 		}
