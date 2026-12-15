@@ -28,7 +28,7 @@ fixes GO-2026-6809 in `crypto/x509`.
 Install the v4 module with:
 
 ```sh
-go get github.com/faustbrian/go-migrations/v4@v4.0.0
+go get github.com/faustbrian/go-migrations/v4@v4.1.0
 ```
 
 V3 consumers upgrade by replacing `/v3` with `/v4` in imports and moving
