@@ -30,6 +30,10 @@ These changes form the v5.0.0 major.
   on a detached 30-second deadline instead of context-free `database/sql`
   calls. A failed baseline rollback now discards the session instead of
   returning it to the pool.
+- Destroy a session whose lock or setting state is uncertain. The backend
+  removes the connection from the pool and closes it, so PostgreSQL ends the
+  server session even when it is idle and live, and the next borrower gets a
+  new session instead of inheriting a migration `statement_timeout` or lock.
 - Keep a cancelled operation a pure cancellation through `Runner` results
   and service exit codes. When caller cancellation interrupts a statement,
   pgx closes the connection and PostgreSQL ends the session, dropping its

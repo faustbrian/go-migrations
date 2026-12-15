@@ -28,6 +28,9 @@ type CommandFault struct {
 	FailReservation bool
 	// RollbackArmed makes the next rollback fail when Rollback is set.
 	RollbackArmed atomic.Bool
+	// ResetTimeout fails RESET statement_timeout without sending it, leaving
+	// an idle live session whose migration timeout is still in force.
+	ResetTimeout bool
 	// Discarded counts physical sessions closed instead of released.
 	Discarded atomic.Int64
 	commits   atomic.Int64
@@ -64,6 +67,14 @@ func (connection faultConnection) begin(ctx context.Context, options pgx.TxOptio
 	}
 
 	return faultTransaction{transaction: tx, fault: connection.fault}, nil
+}
+
+func (connection faultConnection) Exec(ctx context.Context, query string, args ...any) (pgconn.CommandTag, error) {
+	if connection.fault.ResetTimeout && query == "RESET statement_timeout" {
+		return pgconn.CommandTag{}, io.ErrUnexpectedEOF
+	}
+
+	return connection.pgxConnection.Exec(ctx, query, args...)
 }
 
 func (connection faultConnection) discard(ctx context.Context) error {
