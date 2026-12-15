@@ -2,7 +2,7 @@
 
 [Documentation index](README.md) · [Repository entry](../README.md)
 
-**Model version:** 1.5
+**Model version:** 1.6
 
 **Applies to:** `github.com/faustbrian/go-migrations/v5` source. V5 replaces
 the `database/sql` boundary and the internal Goose execution adapter with pgx
@@ -12,9 +12,12 @@ driver trust boundary is unchanged in kind (pgx was already the driver behind
 `database/sql`); the ledger, lock key and SQL texts are unchanged. Rollback
 and session discard now take a detached finite context, which narrows
 MIGRATIONS-RISK-007. The v4 review found no new asset or trust boundary for
-the removed `migrationsservice` facade and Service v1 binding.
+the removed `migrationsservice` facade and Service v1 binding. The v5 review
+re-checked session discard, cancellation under both pgx context watchers,
+simple-protocol execution of migration SQL and the shared-pool boundary, and
+found no new Critical or High finding.
 
-**Reviewed:** 2026-10-29
+**Reviewed:** 2026-12-15
 
 **Owner:** `go-migrations` maintainers
 
@@ -100,7 +103,20 @@ observers are separate caller-owned trust boundaries.
   seconds.
   A failed session-timeout policy change or restoration taints the physical
   session; release attempts unlock but discards it rather than returning it to
-  the caller's pool, even when unlock succeeds.
+  the caller's pool, even when unlock succeeds. Discard hijacks the connection
+  from the pool and closes it, so PostgreSQL ends the server session and its
+  settings and locks never reach another borrower.
+- Caller cancellation is classified the same way under pgx's default context
+  watcher, which closes the connection, and under
+  `pgconn.CancelRequestContextWatcherHandler`, which keeps the session: once
+  the caller's context has ended, PostgreSQL's `57014` cancellation is replaced
+  by the context error, so no cancellation-time driver diagnostic is retained.
+  A session kept by the cancel-request handler is rolled back, restored and
+  unlocked before reuse, and is discarded if any of those steps fails.
+- The backend borrows the caller's `*pgxpool.Pool` and never closes it.
+  Migration SQL can change session state such as `SET` parameters, which
+  persists on the pooled connection; operators give migration jobs a
+  dedicated pool rather than an application serving pool.
 - Transactional SQL and ledger writes commit or roll back together.
   No-transaction execution writes dirty state before SQL and requires explicit
   checksum-bound recovery after an uncertain result.
