@@ -1,6 +1,6 @@
 //go:build integration
 
-package postgres_test
+package integration_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/faustbrian/go-migrations/postgres/integration/internal/livedb"
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
 )
@@ -15,11 +16,11 @@ import (
 func TestCommandAtomicPrefixAndNamespaces(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	fixture, _ := isolatedMigrationDatabase(t, ctx)
+	fixture, _ := livedb.IsolatedDatabase(t, ctx)
 	// One connection proves every command operation stays on the session it
 	// leased; a second acquisition would wait for the operation timeout.
-	db := clonePool(t, ctx, fixture, 1)
-	contenderDB := clonePool(t, ctx, fixture, 0)
+	db := livedb.ClonePool(t, ctx, fixture, 1)
+	contenderDB := livedb.ClonePool(t, ctx, fixture, 0)
 	backend, err := postgres.New(db, postgres.WithOperationTimeout(3*time.Second))
 	if err != nil {
 		t.Fatal(err)
@@ -140,7 +141,7 @@ func releaseCommandFixture(owner *postgres.CommandSession) {
 func TestCommandFreshPreflightIsOneAtomicUnit(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	db, _ := isolatedMigrationDatabase(t, ctx)
+	db, _ := livedb.IsolatedDatabase(t, ctx)
 	var database string
 	if err := db.QueryRow(ctx, "SELECT current_database()").Scan(&database); err != nil {
 		t.Fatal(err)
@@ -229,7 +230,7 @@ func TestCommandFreshPreflightIsOneAtomicUnit(t *testing.T) {
 func TestCommandRejectsLateDriftBeforeAnyWrite(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	db, _ := isolatedMigrationDatabase(t, ctx)
+	db, _ := livedb.IsolatedDatabase(t, ctx)
 	backend, err := postgres.New(db)
 	if err != nil {
 		t.Fatal(err)

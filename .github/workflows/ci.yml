@@ -60,11 +60,21 @@ jobs:
         with:
           go-version-file: .go-version
           cache: false
-      - name: Integration suite
+      # The shared workflow runs every module with GOWORK=off, so the
+      # postgres/integration module there tests the published migrations
+      # release. This step runs it through go.work against this change.
+      - name: Integration suite against this change
+        env:
+          POSTGRES_VERSION: ${{ matrix.postgres }}
+        run: GOWORK="$PWD/go.work" go test -tags integration -count=1 -timeout 25m ./postgres/integration/...
+      # Fault-injection tests use the backend's unexported pool seam, so they
+      # stay in the root module and get a disposable server from this script
+      # instead of testcontainers.
+      - name: Fault-injection integration
         env:
           GOWORK: 'off'
           POSTGRES_VERSION: ${{ matrix.postgres }}
-        run: go test -tags integration -count=1 -timeout 25m ./postgres
+        run: make -f verification/package.mk fault-integration
       - name: v4/v5 interoperability
         env:
           GOWORK: 'off'

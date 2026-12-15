@@ -18,7 +18,7 @@ func TestCommandRollbackFailureDiscardsOwnership(t *testing.T) {
 			reservation, discovery := name == "reservation", name == "discovery"
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
-			db, _ := isolatedMigrationDatabase(t, ctx)
+			db := disposableDatabase(t, ctx)
 			fault := &postgres.CommandFault{Checkpoint: !reservation && !discovery, Rollback: true, FailReservation: reservation}
 			fault.RollbackArmed.Store(discovery)
 			backend, err := postgres.NewFaultBackend(clonePool(t, ctx, db, 0), fault)
@@ -69,7 +69,7 @@ func TestCommandRollbackFailureDiscardsOwnership(t *testing.T) {
 func TestCommandCheckpointFailureRollsBackEffectsAndLedger(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	db, _ := isolatedMigrationDatabase(t, ctx)
+	db := disposableDatabase(t, ctx)
 	backend, err := postgres.NewFaultBackend(clonePool(t, ctx, db, 0), &postgres.CommandFault{Checkpoint: true})
 	if err != nil {
 		t.Fatal(err)
@@ -123,7 +123,7 @@ func TestCommandUnknownCommitReconciliation(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
-			db, _ := isolatedMigrationDatabase(t, ctx)
+			db := disposableDatabase(t, ctx)
 			backend, err := postgres.NewFaultBackend(clonePool(t, ctx, db, 1), &postgres.CommandFault{Before: before})
 			if err != nil {
 				t.Fatal(err)

@@ -2,6 +2,10 @@ version: "2"
 
 run:
   timeout: 10m
+  # The postgres/integration module and the root fault-injection tests are
+  # entirely under this tag; without it lint sees no files there.
+  build-tags:
+    - integration
 
 linters:
   default: standard

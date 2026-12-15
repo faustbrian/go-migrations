@@ -1,6 +1,6 @@
 //go:build integration
 
-package postgres_test
+package integration_test
 
 import (
 	"bytes"
@@ -276,7 +276,7 @@ func TestPostgresEngineConformance(t *testing.T) {
 
 	t.Run("aligned v1 history appends without rewriting rows", func(t *testing.T) {
 		database := isolatedDatabase(t, admin, connectionString, "historical_ledger")
-		ledgerSQL, err := os.ReadFile("../testdata/compatibility/v1/ledger.sql")
+		ledgerSQL, err := os.ReadFile("../../testdata/compatibility/v1/ledger.sql")
 		if err != nil {
 			t.Fatalf("read historical ledger fixture: %v", err)
 		}
@@ -291,7 +291,7 @@ func TestPostgresEngineConformance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		source, err := migrations.NewEmbedSource(os.DirFS("../testdata/compatibility/v1"), "migrations")
+		source, err := migrations.NewEmbedSource(os.DirFS("../../testdata/compatibility/v1"), "migrations")
 		if err != nil {
 			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
@@ -922,7 +922,7 @@ DROP FUNCTION pause_clean_ledger_update();
 		expectedDatabase := isolatedDatabase(t, admin, connectionString, "baseline_expected")
 		if _, err := expectedDatabase.Exec(
 			context.Background(),
-			readSQLFixture(t, "testdata/laravel/exact.sql"),
+			readSQLFixture(t, "../testdata/laravel/exact.sql"),
 		); err != nil {
 			t.Fatalf("install exact Laravel fixture: %v", err)
 		}
@@ -963,7 +963,7 @@ DROP FUNCTION pause_clean_ledger_update();
 				)
 				if _, err := database.Exec(
 					context.Background(),
-					readSQLFixture(t, "testdata/laravel/"+test.fixture),
+					readSQLFixture(t, "../testdata/laravel/"+test.fixture),
 				); err != nil {
 					t.Fatalf("install Laravel fixture: %v", err)
 				}

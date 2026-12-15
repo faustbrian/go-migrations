@@ -1,6 +1,6 @@
 //go:build integration
 
-package postgres_test
+package integration_test
 
 import (
 	"context"
@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/faustbrian/go-migrations/postgres/integration/internal/livedb"
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
 )
@@ -17,7 +18,7 @@ import (
 func TestInstallFreshAtomicPostgreSQL(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	db, _ := isolatedMigrationDatabase(t, ctx)
+	db, _ := livedb.IsolatedDatabase(t, ctx)
 	backend, err := postgres.New(db, postgres.WithOperationTimeout(3*time.Second))
 	if err != nil {
 		t.Fatal(err)
