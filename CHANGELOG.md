@@ -7,13 +7,6 @@ and Semantic Versioning.
 
 These changes form the v5.0.0 major.
 
-### Added
-
-- `NewEmbedSource(fs.FS, root, options...)` builds an `FSSource` over an
-  immutable `fs.FS` such as an `embed.FS`, enforcing the directory and file
-  budgets of `SourceFileSystem`. It replaces the hand-written embed adapter
-  that migration jobs copied; the job example now uses it.
-
 ### Changed
 
 - Drive the PostgreSQL backend with pgx v5. `postgres.New` takes a
@@ -77,6 +70,21 @@ These changes form the v5.0.0 major.
   `database/sql` and `go-sqlmock` dependencies. Migration SQL runs directly on
   the session's pgx transaction or lock connection with the same redacted
   execution errors.
+
+## 4.1.0 - 2026-12-15
+
+### Added
+
+- `NewEmbedSource(fs.FS, root, options...)` builds an `FSSource` over an
+  immutable `fs.FS` such as an `embed.FS`, enforcing the directory and file
+  budgets of `SourceFileSystem`. It replaces the hand-written embed adapter
+  that migration jobs copied; the job example now uses it.
+
+### Changed
+
+- Release a fresh-install session on a cleanup context derived from the
+  caller's context without its cancellation, instead of a new background
+  context, for the Golib lint floor. Cleanup still runs after cancellation.
 
 ## 4.0.1 - 2026-11-01
 
