@@ -67,8 +67,11 @@ golib mutation --module . --package postgres
 ```
 
 Run adjacent Make commands in one disposable-cache session as shown above.
-`make check` and `make ci` run the bounded contract with the declared PostgreSQL
-fixture and `integration` tag; they are not Docker- or database-free. Both also
+`make check` and `make ci` run the bounded contract, including the
+`postgres/integration` module with its declared PostgreSQL fixture and
+`integration` tag; they are not Docker- or database-free. That non-releasable
+module holds the live PostgreSQL tests so the migrations module does not
+require testcontainers. Both also
 retain the unchanged cheap engine-boundary script, which rejects public Goose
 identity, imports outside the internal engine and Goose ledger ownership.
 CI requires that guard and shared CI to succeed. CI also validates repository/

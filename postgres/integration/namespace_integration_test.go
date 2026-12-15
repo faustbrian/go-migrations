@@ -1,6 +1,6 @@
 //go:build integration
 
-package postgres_test
+package integration_test
 
 import (
 	"context"
@@ -14,6 +14,12 @@ import (
 )
 
 type namespaceHistory []migrations.Migration
+
+
+// namespaceSelector is the optional namespace capability of a backend.
+type namespaceSelector interface {
+	ForNamespace(string) (*postgres.Backend, error)
+}
 
 func (s namespaceHistory) Load(ctx context.Context) ([]migrations.Migration, error) {
 	if err := ctx.Err(); err != nil {

@@ -1,6 +1,6 @@
 //go:build integration
 
-package postgres_test
+package integration_test
 
 import (
 	"context"

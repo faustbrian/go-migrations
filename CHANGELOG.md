@@ -7,6 +7,10 @@ and Semantic Versioning.
 
 ### Changed
 
+- Move the live PostgreSQL integration tests into the non-releasable
+  `postgres/integration` module. The migrations module no longer requires
+  testcontainers, so consumers no longer get it and its Docker client tail in
+  their module graph. No import path or API changes.
 - Release a fresh-install session on a cleanup context derived from the
   caller's context without its cancellation, instead of a new background
   context, for the Golib lint floor. Cleanup still runs after cancellation.

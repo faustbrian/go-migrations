@@ -111,17 +111,11 @@
       "external_runtime_dependencies": [
         "github.com/DATA-DOG/go-sqlmock",
         "github.com/jackc/pgx/v5",
-        "github.com/pressly/goose/v3",
-        "github.com/testcontainers/testcontainers-go",
-        "github.com/testcontainers/testcontainers-go/modules/postgres"
+        "github.com/pressly/goose/v3"
       ],
-      "required_services": [
-        "postgresql"
-      ],
+      "required_services": [],
       "build_tags": [],
-      "test_tags": [
-        "integration"
-      ],
+      "test_tags": [],
       "interoperability_tools": [],
       "specifications": [],
       "conformance_corpora": [],
@@ -226,6 +220,58 @@
         "lint": true,
         "mutation": true,
         "race": true,
+        "security": true,
+        "tests": true
+      }
+    },
+    {
+      "directory": "postgres/integration",
+      "module_path": "github.com/faustbrian/go-migrations/postgres/integration",
+      "go_version": "1.27.0",
+      "packages": [],
+      "purpose": "This non-releasable module runs the PostgreSQL backend against a live server. It keeps testcontainers out of the migrations module graph.",
+      "lifecycle": "internal",
+      "kind": "interoperability harness",
+      "releasable": false,
+      "family": "persistence-and-durability",
+      "family_label": "Persistence And Durability",
+      "family_description": "Durable state, delivery, coordination, recovery, and operational lifecycle.",
+      "family_order": 4,
+      "version": "unreleased",
+      "tag_prefix": "postgres/integration/v",
+      "owned_dependencies": [
+        "github.com/faustbrian/go-migrations/v4"
+      ],
+      "reverse_owned_dependencies": [],
+      "external_runtime_dependencies": [
+        "github.com/jackc/pgx/v5",
+        "github.com/testcontainers/testcontainers-go",
+        "github.com/testcontainers/testcontainers-go/modules/postgres"
+      ],
+      "required_services": [
+        "postgresql"
+      ],
+      "build_tags": [],
+      "test_tags": [
+        "integration"
+      ],
+      "interoperability_tools": [],
+      "specifications": [],
+      "conformance_corpora": [],
+      "provenance": [],
+      "goal_files": [],
+      "goal_status": "not-applicable",
+      "goal_evidence": [],
+      "gates": {
+        "api_compatibility": false,
+        "benchmarks": false,
+        "conformance": false,
+        "coverage": false,
+        "documentation": true,
+        "fuzz": false,
+        "lint": true,
+        "mutation": false,
+        "race": false,
         "security": true,
         "tests": true
       }
