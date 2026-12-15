@@ -59,17 +59,30 @@ func onlyContextErrors(err error) bool {
 	return err == context.Canceled || err == context.DeadlineExceeded
 }
 
-// assertSessionReturnedClean requires the surviving session to come back from
-// the pool with no advisory lock and the default statement_timeout.
-func assertSessionReturnedClean(t *testing.T, ctx context.Context, pool *pgxpool.Pool) {
+// sessionPID reports the server process ID of the pool's only connection.
+func sessionPID(t *testing.T, ctx context.Context, pool *pgxpool.Pool) int32 {
 	t.Helper()
-	var timeout string
-	var locks int
-	if err := pool.QueryRow(ctx, "SELECT current_setting('statement_timeout'), (SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid())").Scan(&timeout, &locks); err != nil {
+	var pid int32
+	if err := pool.QueryRow(ctx, "SELECT pg_backend_pid()").Scan(&pid); err != nil {
 		t.Fatal(err)
 	}
-	if timeout != "0" || locks != 0 {
-		t.Fatalf("returned session statement_timeout=%s advisory locks=%d; want restored and unlocked", timeout, locks)
+
+	return pid
+}
+
+// assertSessionReturnedClean requires the pool's next lease to be the same
+// server session that was cancelled, with no advisory lock and the default
+// statement_timeout, proving cleanup restored it instead of replacing it.
+func assertSessionReturnedClean(t *testing.T, ctx context.Context, pool *pgxpool.Pool, owner int32) {
+	t.Helper()
+	var pid int32
+	var timeout string
+	var locks int
+	if err := pool.QueryRow(ctx, "SELECT pg_backend_pid(), current_setting('statement_timeout'), (SELECT count(*) FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid())").Scan(&pid, &timeout, &locks); err != nil {
+		t.Fatal(err)
+	}
+	if pid != owner || timeout != "0" || locks != 0 {
+		t.Fatalf("returned session pid=%d (cancelled %d) statement_timeout=%s advisory locks=%d; want the same session restored and unlocked", pid, owner, timeout, locks)
 	}
 }
 
@@ -86,6 +99,7 @@ func TestPgxCancelRequestTransactionalApplyIsPureCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	owner := sessionPID(t, ctx, pool)
 	session, err := backend.Acquire(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -108,7 +122,7 @@ func TestPgxCancelRequestTransactionalApplyIsPureCancellation(t *testing.T) {
 	if err := session.Release(context.Background()); err != nil {
 		t.Fatalf("Release() after cancel request error = %v, want nil", err)
 	}
-	assertSessionReturnedClean(t, ctx, pool)
+	assertSessionReturnedClean(t, ctx, pool, owner)
 }
 
 func TestPgxCancelRequestFreshPreflightIsPureCancellation(t *testing.T) {
@@ -124,6 +138,7 @@ func TestPgxCancelRequestFreshPreflightIsPureCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	owner := sessionPID(t, ctx, pool)
 	short, stop := context.WithTimeout(ctx, 300*time.Millisecond)
 	records, err := backend.InstallFresh(short, []migrations.Migration{first}, "SELECT pg_sleep(10)")
 	stop()
@@ -134,7 +149,7 @@ func TestPgxCancelRequestFreshPreflightIsPureCancellation(t *testing.T) {
 	if err := fixture.QueryRow(ctx, "SELECT to_regclass('public.migrations') IS NULL AND to_regclass('public.fresh_after_preflight') IS NULL").Scan(&absent); err != nil || !absent {
 		t.Fatal("cancelled preflight left ledger or schema behind", err)
 	}
-	assertSessionReturnedClean(t, ctx, pool)
+	assertSessionReturnedClean(t, ctx, pool, owner)
 }
 
 func TestPgxCancelRequestLedgerReadIsPureCancellation(t *testing.T) {
@@ -146,6 +161,7 @@ func TestPgxCancelRequestLedgerReadIsPureCancellation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	owner := sessionPID(t, ctx, pool)
 	session, err := backend.Acquire(ctx)
 	if err != nil {
 		t.Fatal(err)
@@ -176,5 +192,5 @@ func TestPgxCancelRequestLedgerReadIsPureCancellation(t *testing.T) {
 	if err := session.Release(context.Background()); err != nil {
 		t.Fatalf("Release() after cancel request error = %v, want nil", err)
 	}
-	assertSessionReturnedClean(t, ctx, pool)
+	assertSessionReturnedClean(t, ctx, pool, owner)
 }

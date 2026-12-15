@@ -52,9 +52,14 @@ does caller cancellation of a statement. Under pgx's default context watcher
 pgx closes the connection, and PostgreSQL ends that session, aborting its
 transaction and dropping its `statement_timeout` and advisory lock, so
 rollback, timeout restoration and `Release` discard it without reporting a
-cleanup failure. Under `pgconn.CancelRequestContextWatcherHandler` PostgreSQL
-cancels only the statement and the session survives; rollback, timeout
-restoration and unlock then run on it and `Release` returns it to the pool.
+cleanup failure. Under `pgconn.CancelRequestContextWatcherHandler`, when the
+cancel request interrupts a statement, PostgreSQL cancels only that statement
+and the session survives; rollback, timeout restoration and unlock then run on
+it and `Release` returns it to the pool. A cancellation that reaches `Commit`,
+or a cancel request that misses the handler's `DeadlineDelay`, still makes pgx
+close the connection, and `Release` discards it. An interrupted commit in
+`InstallFresh` or a command batch also reports `ErrInstallOutcomeUnknown` or
+`ErrCommandOutcomeUnknown`; inspect state before retrying.
 Either way the context error is the only reported cause: migration SQL reports
 `migrations.ErrExecutionFailed`, and other statements such as ledger reads and
 writes, preflight and catalog inspection report `ErrDatabaseOperationFailed`

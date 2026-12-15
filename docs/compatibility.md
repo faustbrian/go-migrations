@@ -117,9 +117,12 @@ depends on the pool's pgx context watcher. With pgx's default handler, pgx
 closes the connection and PostgreSQL ends the session with its transaction,
 `statement_timeout` and advisory lock; cleanup and `Release` discard that
 session without adding a cleanup or lock-release failure. With
-`pgconn.CancelRequestContextWatcherHandler`, PostgreSQL cancels only the
-statement and the session survives; cleanup rolls back, restores
-`statement_timeout`, unlocks and returns the session to the pool.
+`pgconn.CancelRequestContextWatcherHandler`, when the cancel request
+interrupts a statement, PostgreSQL cancels only that statement and the session
+survives; cleanup rolls back, restores `statement_timeout`, unlocks and returns
+the session to the pool. A cancellation that reaches `Commit`, or a cancel
+request that misses the handler's `DeadlineDelay`, still makes pgx close the
+connection, and `Release` discards it as with the default handler.
 
 Either way the caller's context error is the only cause reported. Interrupted
 migration SQL reports `migrations.ErrExecutionFailed` with the context error
@@ -130,8 +133,10 @@ only cause is the context error: under the cancel-request handler the backend
 replaces PostgreSQL's `57014` `query_canceled` error with the context error
 once the caller's context has ended, matching the default handler. With a live
 context `57014` means `statement_timeout` and stays a database or execution
-failure. A rollback, unlock or restoration failure on a live connection is
-still reported beside the cancellation.
+failure. An interrupted commit in `InstallFresh` or a command batch also
+carries `ErrInstallOutcomeUnknown` or `ErrCommandOutcomeUnknown`, because the
+commit may have succeeded. A rollback, unlock or restoration failure on a live
+connection is still reported beside the cancellation.
 
 Migration SQL still runs without arguments, so pgx sends it with PostgreSQL's
 simple query protocol and a multi-statement file executes as one request,

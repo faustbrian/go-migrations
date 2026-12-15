@@ -274,3 +274,26 @@ func TestDatabaseContextFailureNormalizesCancelRequest(t *testing.T) {
 		})
 	}
 }
+
+// A joined cause with no cancel-request branch is returned as the identical
+// value, so errors.Is keeps matching the caller's joined error.
+func TestCallerCancellationKeepsUnchangedJoinedCause(t *testing.T) {
+	t.Parallel()
+
+	independent := errors.New("private independent failure")
+	cause := errors.Join(context.Canceled, independent)
+	if got := callerCancellation(cause, context.Canceled); got != cause { //nolint:errorlint // identity is the property under test
+		t.Fatalf("callerCancellation() = %v, want the identical joined error", got)
+	}
+	err := databaseContextFailure(canceledContext(), "read migration ledger", cause)
+	if !errors.Is(err, cause) || !errors.Is(err, independent) {
+		t.Fatalf("databaseContextFailure() = %v, want the caller's joined error retained", err)
+	}
+}
+
+func canceledContext() context.Context {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	return ctx
+}

@@ -129,27 +129,35 @@ func databaseContextFailure(ctx context.Context, operation string, cause error) 
 // stays visible. With a live context 57014 is statement_timeout and never
 // reaches this function's replacement.
 func callerCancellation(cause, contextErr error) error {
+	replaced, _ := replaceCancelRequest(cause, contextErr)
+
+	return replaced
+}
+
+// replaceCancelRequest reports whether any branch was replaced, so an
+// unchanged joined error is returned itself and errors.Is still matches it.
+// It never compares error values, which may be uncomparable types.
+func replaceCancelRequest(cause, contextErr error) (error, bool) {
 	if joined, ok := cause.(interface{ Unwrap() []error }); ok {
 		children := joined.Unwrap()
 		replaced := make([]error, 0, len(children))
 		changed := false
 		for _, child := range children {
-			next := callerCancellation(child, contextErr)
-			changed = changed || next != child //nolint:errorlint // identity detects a replaced branch
+			next, childChanged := replaceCancelRequest(child, contextErr)
+			changed = changed || childChanged
 			replaced = append(replaced, next)
 		}
 		if !changed {
-			// Keep the caller's joined error itself, so errors.Is still matches it.
-			return cause
+			return cause, false
 		}
-		return errors.Join(replaced...)
+		return errors.Join(replaced...), true
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(cause, &pgErr) && pgErr.Code == queryCanceledCode {
-		return contextErr
+		return contextErr, true
 	}
 
-	return cause
+	return cause, false
 }
 
 // Ledger creation, when needed, runs on the advisory-lock connection before history reads.

@@ -14,8 +14,9 @@ These changes form the v5.0.0 major.
   `/v4` with `/v5` in imports and pass a dedicated migration pgx pool, for
   example from `pgxpool.New`, instead of a `database/sql` handle opened through
   `pgx/v5/stdlib`. Do not pass the application's serving pool, because a
-  session-level `SET` in migration SQL persists on its connections. Options, `Backend` and command-session methods and error
-  categories are otherwise unchanged. Each session still leases one connection
+  session-level `SET` in migration SQL persists on its connections. Options,
+  `Backend` and command-session methods and error categories are otherwise
+  unchanged. Each session still leases one connection
   from `Acquire` until `Release`, so size the pool for concurrent sessions plus
   inspection and discovery. Unwrapped driver causes are now pgx and pgconn
   errors; `database/sql` sentinels such as `sql.ErrConnDone`, `sql.ErrTxDone`
@@ -37,10 +38,15 @@ These changes form the v5.0.0 major.
   PostgreSQL ends the session, dropping its transaction, `statement_timeout`
   and advisory lock; rollback, timeout restoration and `Release` discard that
   session without reporting a cleanup or lock-release failure. Under
-  `pgconn.CancelRequestContextWatcherHandler` the session survives: its
-  `57014` cancellation is reported as the context error, and cleanup rolls
-  back, restores `statement_timeout`, unlocks and returns it to the pool.
-  With a live context `57014` is `statement_timeout`. Rollback, unlock and
+  `pgconn.CancelRequestContextWatcherHandler` a statement that the cancel
+  request interrupts reports its `57014` cancellation as the context error,
+  and the session survives: cleanup rolls back, restores `statement_timeout`,
+  unlocks and returns it to the pool. A cancellation that reaches `Commit`, or
+  a cancel request that misses the handler's `DeadlineDelay`, still makes pgx
+  close the connection, and `Release` discards it. An interrupted commit in
+  `InstallFresh` or a command batch also reports `ErrInstallOutcomeUnknown` or
+  `ErrCommandOutcomeUnknown`, because the commit may have succeeded. With a
+  live context `57014` is `statement_timeout`. Rollback, unlock and
   restoration failures on a live connection are still reported.
 - Return `migrations.ErrInvalidVersion` for a zero `Migration` passed to
   `Apply` or `Rollback` instead of an internal adapter error.
