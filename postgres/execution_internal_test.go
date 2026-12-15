@@ -163,7 +163,7 @@ func onlyContextCauses(err error) bool {
 	if cause := errors.Unwrap(err); cause != nil {
 		return onlyContextCauses(cause)
 	}
-	return err == context.Canceled || err == context.DeadlineExceeded
+	return err == context.Canceled || err == context.DeadlineExceeded //nolint:errorlint // err is already a fully unwrapped leaf
 }
 
 // When cancellation made pgx close the session, the server already dropped its
@@ -261,7 +261,7 @@ func TestDatabaseContextFailureNormalizesCancelRequest(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			t.Parallel()
-			err := databaseContextFailure(test.ctx, "read migration ledger", test.cause)
+			err := databaseContextFailure(test.ctx, "read migration ledger", test.cause) //nolint:contextcheck // each case supplies the context under test
 			if !errors.Is(err, ErrDatabaseOperationFailed) {
 				t.Fatalf("error = %v, want database operation category", err)
 			}
