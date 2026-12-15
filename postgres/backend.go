@@ -132,8 +132,15 @@ func callerCancellation(cause, contextErr error) error {
 	if joined, ok := cause.(interface{ Unwrap() []error }); ok {
 		children := joined.Unwrap()
 		replaced := make([]error, 0, len(children))
+		changed := false
 		for _, child := range children {
-			replaced = append(replaced, callerCancellation(child, contextErr))
+			next := callerCancellation(child, contextErr)
+			changed = changed || next != child //nolint:errorlint // identity detects a replaced branch
+			replaced = append(replaced, next)
+		}
+		if !changed {
+			// Keep the caller's joined error itself, so errors.Is still matches it.
+			return cause
 		}
 		return errors.Join(replaced...)
 	}
