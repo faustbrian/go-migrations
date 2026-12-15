@@ -2,7 +2,7 @@
 
 // Package interop_test proves that v4 and v5 runners share one PostgreSQL
 // database: v5 must read, plan, append, recover and resume history that the
-// published v4.0.0 wrote, and both majors must contend for the same lock.
+// published v4.1.0 wrote, and both majors must contend for the same lock.
 package interop_test
 
 import (
@@ -327,7 +327,7 @@ func v5Command(t *testing.T) v5postgres.CommandRequest {
 
 // writeV4History records a baseline, a clean and a dirty row, a namespaced
 // ledger and a command whose second batch fails on a missing dependency, all
-// through the published v4.0.0 backend.
+// through the published v4.1.0 backend.
 func writeV4History(t *testing.T, ctx context.Context, db *sql.DB) {
 	t.Helper()
 	backend, err := v4postgres.New(db)
