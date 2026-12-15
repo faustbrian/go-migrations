@@ -5,6 +5,8 @@ and Semantic Versioning.
 
 ## Unreleased
 
+## 4.1.0 - 2026-12-15
+
 ### Added
 
 - `NewEmbedSource(fs.FS, root, options...)` builds an `FSSource` over an
