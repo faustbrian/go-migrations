@@ -7,35 +7,39 @@ composition root obtains the underlying `*sql.DB` from its `postgres`
 connection component and passes that standard-library handle to this package.
 Neither library imports the other.
 
-Until `postgres` publishes a stable database-handle interface, keep the
-adapter service-local:
+A go-postgres `*postgres.Pool` (go-postgres v3.3.0 and later) exposes
+`SQLDB()`, a `*sql.DB` owned by the pool, so a migration job needs no
+service-local adapter. `SQLDB()` shares the pool's connections, so session
+state a migration changes stays on them for later users; give the migration job
+its own small pool rather than the application's serving pool.
 
 ```go
-type SQLDatabaseProvider interface {
-	SQLDB() *sql.DB
-}
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
 
-func migrationRunner(
-	provider SQLDatabaseProvider,
-	files migrations.SourceFileSystem,
-) (*migrations.Runner, error) {
-	source, err := migrations.NewFSSource(files, "migrations")
+func migrate(ctx context.Context, pool *gopostgres.Pool) error {
+	source, err := migrations.NewEmbedSource(migrationFiles, "migrations")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	backend, err := postgres.New(provider.SQLDB())
+	backend, err := postgres.New(pool.SQLDB())
 	if err != nil {
-		return nil, err
+		return err
 	}
-
-	return migrations.NewRunner(source, backend)
+	runner, err := migrations.NewRunner(source, backend)
+	if err != nil {
+		return err
+	}
+	_, err = runner.Up(ctx)
+	return err
 }
 ```
 
-Adapt the method name to the service's actual `postgres` wrapper; do not add
-that wrapper type to this module's public API. The migration backend does not
-take ownership of the `*sql.DB`. The job closes the higher-level connection
-component after the runner completes.
+Here `postgres` is this module's backend package and `gopostgres` is
+`github.com/faustbrian/go-postgres/v3`. The migration backend does not take
+ownership of the `*sql.DB`; shutting down the pool closes it after the runner
+completes. Any other connection wrapper works the same way by passing its
+`*sql.DB`.
 
 Do not pass an application transaction to the runner. The PostgreSQL backend
 owns transaction boundaries so schema SQL and ledger state remain atomic. Keep

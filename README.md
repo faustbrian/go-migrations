@@ -46,8 +46,33 @@ The supported Go and PostgreSQL versions are documented in
 
 ## Quick start
 
-The complete [embedded-migrations job](examples/job/main.go) is the
-compiler-built quick start. It opens a caller-owned `*sql.DB`, constructs the
+Embed the SQL files and run them from a dedicated deployment job against a
+caller-owned `*sql.DB`:
+
+```go
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
+
+func migrate(ctx context.Context, database *sql.DB) error {
+	source, err := migrations.NewEmbedSource(migrationFiles, "migrations")
+	if err != nil {
+		return err
+	}
+	backend, err := postgres.New(database)
+	if err != nil {
+		return err
+	}
+	runner, err := migrations.NewRunner(source, backend)
+	if err != nil {
+		return err
+	}
+	_, err = runner.Up(ctx)
+	return err
+}
+```
+
+With a go-postgres pool (v3.3.0 or later), pass `pool.SQLDB()` as the database. The complete
+[embedded-migrations job](examples/job/main.go) is the compiler-built version. It opens a caller-owned `*sql.DB`, constructs the
 filesystem source, PostgreSQL backend, and runner, inspects the plan, applies
 pending migrations, and reads final status. From a checkout, point it at a
 disposable PostgreSQL database:
@@ -99,14 +124,20 @@ the runner release budget.
 those defaults with positive finite values; zero and negative overrides are
 rejected. Invalid options and nil collaborators fail construction.
 
+`NewEmbedSource` wraps an immutable `fs.FS`, such as an `embed.FS`, in a
+bounded `SourceFileSystem`: it reads directory entries in batches and checks
+file sizes before retaining contents. It checks cancellation between calls but
+cannot interrupt a blocking `fs.FS` call, so use it for compiler-embedded or
+in-memory files.
+
 `NewFSSource` accepts a caller-owned `SourceFileSystem`. A complete source load
 defaults to ten minutes; `WithSourceTimeout` accepts a positive finite
 override. Its `ReadDir` and
 `ReadFile` implementations must pass the supplied context to every blocking
 operation and enforce the supplied count and byte limits before retaining or
 returning data. The package revalidates returned inventories and file bytes.
-The embedded example implements this boundary over compiler-owned immutable
-data; networked or disk-backed providers need native cancellation-aware I/O.
+`NewEmbedSource` implements this boundary over immutable data; networked or
+disk-backed providers need native cancellation-aware I/O.
 
 Runner and PostgreSQL backend functional options are applied from left to
 right. Construction stops at the first nil or failing option, so later options

@@ -5,6 +5,13 @@ and Semantic Versioning.
 
 ## Unreleased
 
+### Added
+
+- `NewEmbedSource(fs.FS, root, options...)` builds an `FSSource` over an
+  immutable `fs.FS` such as an `embed.FS`, enforcing the directory and file
+  budgets of `SourceFileSystem`. It replaces the hand-written embed adapter
+  that migration jobs copied; the job example now uses it.
+
 ### Changed
 
 - Release a fresh-install session on a cleanup context derived from the
