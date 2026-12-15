@@ -5,7 +5,7 @@ and Semantic Versioning.
 
 ## Unreleased
 
-These changes form the v5.0.0 major.
+## 5.0.0 - 2026-12-15
 
 ### Changed
 
