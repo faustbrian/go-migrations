@@ -3,7 +3,7 @@ module github.com/faustbrian/go-migrations/v5/testdata/interop
 go 1.27.0
 
 require (
-	github.com/faustbrian/go-migrations/v4 v4.0.0
+	github.com/faustbrian/go-migrations/v4 v4.1.0
 	github.com/faustbrian/go-migrations/v5 v5.0.0
 	github.com/jackc/pgx/v5 v5.13.0
 	github.com/testcontainers/testcontainers-go v0.45.0
@@ -36,7 +36,7 @@ require (
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/lufia/plan9stats v0.0.0-20261101121723-be84dd9509a0 // indirect
 	github.com/magiconair/properties v1.19.0 // indirect
-	github.com/mfridman/interpolate v0.0.2 // indirect
+	github.com/mfridman/interpolate v0.2.0 // indirect
 	github.com/moby/docker-image-spec v1.3.1 // indirect
 	github.com/moby/go-archive v0.3.3 // indirect
 	github.com/moby/moby/api v1.57.1 // indirect
@@ -49,8 +49,7 @@ require (
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.1 // indirect
 	github.com/power-devops/perfstat v0.0.0-20260916203055-22a1a467d9f0 // indirect
-	github.com/pressly/goose/v3 v3.28.0 // indirect
-	github.com/sethvargo/go-retry v0.4.0 // indirect
+	github.com/pressly/goose/v3 v3.30.2 // indirect
 	github.com/shirou/gopsutil/v4 v4.26.11 // indirect
 	github.com/sirupsen/logrus v1.10.2 // indirect
 	github.com/stretchr/testify v1.12.1 // indirect

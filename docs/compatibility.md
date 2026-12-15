@@ -126,7 +126,7 @@ The `public.migrations` ledger, row format, checksum framing, schema
 fingerprint, namespaced and command tables, and the advisory lock key are
 unchanged. V4 and v5 runners contend for the same lock and share history
 without alignment. Roll back by reverting the consumer revision as a whole.
-The `testdata/interop` harness proves this against the published v4.0.0: v5
+The `testdata/interop` harness proves this against the published v4.1.0: v5
 reads, plans, recovers, appends to and resumes a ledger, namespaced ledger and
 command that v4 wrote, and both majors contend for one lock.
 

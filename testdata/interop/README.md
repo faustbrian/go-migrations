@@ -1,7 +1,7 @@
 # v4/v5 interoperability harness
 
 This non-releasable module proves that a v5 runner can take over a
-PostgreSQL database that the published `go-migrations/v4` v4.0.0 wrote. It
+PostgreSQL database that the published `go-migrations/v4` v4.1.0 wrote. It
 writes a baseline, a clean row, a dirty row, a namespaced ledger and a
 partially executed command through v4, then requires v5 to read, plan,
 recover, append and resume that history. It also checks that v4 and v5
