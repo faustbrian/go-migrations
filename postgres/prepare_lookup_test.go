@@ -2,18 +2,15 @@ package postgres_test
 
 import (
 	"context"
-	"database/sql"
-	"database/sql/driver"
 	"errors"
 	"fmt"
-	"io"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/DATA-DOG/go-sqlmock"
-	migrations "github.com/faustbrian/go-migrations/v4"
-	"github.com/faustbrian/go-migrations/v4/postgres"
+	migrations "github.com/faustbrian/go-migrations/v5"
+	"github.com/faustbrian/go-migrations/v5/postgres"
+	"github.com/jackc/pgx/v5"
 )
 
 func TestSessionPrepareUsesOnlySelectedExistingTable(t *testing.T) {
@@ -23,7 +20,7 @@ func TestSessionPrepareUsesOnlySelectedExistingTable(t *testing.T) {
 			t.Run(namespace+"/"+kind, func(t *testing.T) {
 				t.Parallel()
 				database, mock := newMockDatabase(t)
-				backend, err := postgres.New(database)
+				backend, err := postgres.NewMockBackend(database)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -35,13 +32,13 @@ func TestSessionPrepareUsesOnlySelectedExistingTable(t *testing.T) {
 					}
 					name = "golib_migrations_" + namespace
 				}
-				mock.ExpectQuery("pg_try_advisory_lock").WillReturnRows(sqlmock.NewRows([]string{"locked"}).AddRow(true))
+				mock.ExpectQuery("pg_try_advisory_lock").WillReturnRows(postgres.NewMockRows([]string{"locked"}).AddRow(true))
 				session, err := backend.Acquire(context.Background())
 				if err != nil {
 					t.Fatal(err)
 				}
 				mock.ExpectQuery("pg_catalog.pg_class").WithArgs(name).
-					WillReturnRows(sqlmock.NewRows([]string{"relkind"}).AddRow(kind))
+					WillReturnRows(postgres.NewMockRows([]string{"relkind"}).AddRow(kind))
 				err = session.Prepare(context.Background())
 				if kind == "r" || kind == "p" {
 					if err != nil {
@@ -50,7 +47,7 @@ func TestSessionPrepareUsesOnlySelectedExistingTable(t *testing.T) {
 				} else if !errors.Is(err, postgres.ErrLedgerConflict) {
 					t.Fatal("non-table selected ledger must conflict", err)
 				}
-				mock.ExpectQuery("pg_advisory_unlock").WillReturnRows(sqlmock.NewRows([]string{"unlocked"}).AddRow(true))
+				mock.ExpectQuery("pg_advisory_unlock").WillReturnRows(postgres.NewMockRows([]string{"unlocked"}).AddRow(true))
 				if err := session.Release(context.Background()); err != nil {
 					t.Fatal(err)
 				}
@@ -63,21 +60,21 @@ func TestSessionPrepareUsesOnlySelectedExistingTable(t *testing.T) {
 func TestSessionPreparationLookupHasOperationDeadline(t *testing.T) {
 	t.Parallel()
 	database, mock := newMockDatabase(t)
-	backend, err := postgres.New(database, postgres.WithOperationTimeout(time.Millisecond))
+	backend, err := postgres.NewMockBackend(database, postgres.WithOperationTimeout(time.Millisecond))
 	if err != nil {
 		t.Fatal(err)
 	}
-	mock.ExpectQuery("pg_try_advisory_lock").WillReturnRows(sqlmock.NewRows([]string{"locked"}).AddRow(true))
+	mock.ExpectQuery("pg_try_advisory_lock").WillReturnRows(postgres.NewMockRows([]string{"locked"}).AddRow(true))
 	session, err := backend.Acquire(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	mock.ExpectQuery("pg_catalog.pg_class").WithArgs("migrations").WillDelayFor(time.Second).
-		WillReturnRows(sqlmock.NewRows([]string{"relkind"}).AddRow("r"))
+		WillReturnRows(postgres.NewMockRows([]string{"relkind"}).AddRow("r"))
 	if err := session.Prepare(context.Background()); !errors.Is(err, context.DeadlineExceeded) || !errors.Is(err, postgres.ErrDatabaseOperationFailed) {
 		t.Fatal("catalog lookup lost operation deadline or database failure", err)
 	}
-	mock.ExpectQuery("pg_advisory_unlock").WillReturnRows(sqlmock.NewRows([]string{"unlocked"}).AddRow(true))
+	mock.ExpectQuery("pg_advisory_unlock").WillReturnRows(postgres.NewMockRows([]string{"unlocked"}).AddRow(true))
 	if err := session.Release(context.Background()); err != nil {
 		t.Fatal(err)
 	}
@@ -99,24 +96,33 @@ func TestRunnerPreparationRetainsCatalogAndCleanupFailures(t *testing.T) {
 		"coincident cancellation": {cause: independent, cancel: true},
 		"joined cancellation":     {cause: errors.Join(context.Canceled, independent), cancel: true},
 		"independent cleanup":     {cause: independent, cancel: true, cleanup: cleanup},
-		"mixed missing result":    {cause: errors.Join(sql.ErrNoRows, independent)},
-		"mixed missing cleanup":   {cause: errors.Join(sql.ErrNoRows, independent), cleanup: cleanup},
+		"mixed missing result":    {cause: errors.Join(pgx.ErrNoRows, independent)},
+		"mixed missing cleanup":   {cause: errors.Join(pgx.ErrNoRows, independent), cleanup: cleanup},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			connection := &prepareFailureConnection{
-				lockFailureConnection: &lockFailureConnection{cause: test.cause, interrupt: func() {
+			database, mock := newMockDatabase(t)
+			lookups := 0
+			database.OnQuery = func(query string) {
+				if strings.Contains(query, "pg_catalog.pg_class") {
+					lookups++
 					if test.cancel {
 						cancel()
 					}
-				}},
-				cleanup: test.cleanup,
+				}
 			}
-			database := sql.OpenDB(prepareFailureConnector{connection})
-			t.Cleanup(func() { _ = database.Close() })
-			backend, err := postgres.New(database)
+			mock.ExpectQuery("pg_try_advisory_lock").WillReturnRows(postgres.NewMockRows([]string{"locked"}).AddRow(true))
+			mock.ExpectQuery("pg_catalog.pg_class").WillReturnError(test.cause)
+			unlock := mock.ExpectQuery("pg_advisory_unlock")
+			if test.cleanup != nil {
+				unlock.WillReturnError(test.cleanup)
+				mock.ExpectClose()
+			} else {
+				unlock.WillReturnRows(postgres.NewMockRows([]string{"unlocked"}).AddRow(true))
+			}
+			backend, err := postgres.NewMockBackend(database)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -129,9 +135,12 @@ func TestRunnerPreparationRetainsCatalogAndCleanupFailures(t *testing.T) {
 				errors.Is(err, cleanup) != (test.cleanup != nil) || (test.cancel && !errors.Is(err, context.Canceled)) {
 				t.Fatal("runner lost catalog, cancellation or cleanup cause", err)
 			}
-			if connection.lookups != 1 || connection.executions != 0 || connection.unlocks != 1 || connection.closed != (test.cleanup != nil) {
-				t.Fatalf("lookup failure performed SQL or retained uncertain ownership: lookups=%d executions=%d unlocks=%d closed=%t", connection.lookups, connection.executions, connection.unlocks, connection.closed)
+			// The scripted connection rejects any statement after the lookup other
+			// than unlock, so no ledger creation or migration SQL ran.
+			if lookups != 1 || database.Discarded != boolCount(test.cleanup != nil) || database.Released != boolCount(test.cleanup == nil) {
+				t.Fatalf("lookup failure retained uncertain ownership: lookups=%d discarded=%d released=%d", lookups, database.Discarded, database.Released)
 			}
+			assertExpectations(t, mock)
 			assertPrivateFailureRedacted(t, err)
 		})
 	}
@@ -145,12 +154,12 @@ func TestReadLedgerPreservesMixedCatalogFailure(t *testing.T) {
 		t.Run("rollback="+fmt.Sprint(rollbackFailure != nil), func(t *testing.T) {
 			t.Parallel()
 			database, mock := newMockDatabase(t)
-			backend, err := postgres.New(database)
+			backend, err := postgres.NewMockBackend(database)
 			if err != nil {
 				t.Fatal(err)
 			}
 			mock.ExpectBegin()
-			mock.ExpectQuery("pg_catalog.pg_class").WillReturnError(errors.Join(sql.ErrNoRows, independent))
+			mock.ExpectQuery("pg_catalog.pg_class").WillReturnError(errors.Join(pgx.ErrNoRows, independent))
 			rollback := mock.ExpectRollback()
 			if rollbackFailure != nil {
 				rollback.WillReturnError(rollbackFailure)
@@ -172,51 +181,9 @@ func (source prepareFailureSource) Load(context.Context) ([]migrations.Migration
 	return source, nil
 }
 
-type prepareFailureConnector struct{ connection *prepareFailureConnection }
-
-func (connector prepareFailureConnector) Connect(context.Context) (driver.Conn, error) {
-	return connector.connection, nil
-}
-
-func (prepareFailureConnector) Driver() driver.Driver { return lockFailureDriver{} }
-
-type prepareFailureConnection struct {
-	*lockFailureConnection
-	cleanup    error
-	lookups    int
-	executions int
-	unlocks    int
-}
-
-func (connection *prepareFailureConnection) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
-	if strings.Contains(query, "pg_try_advisory_lock") {
-		return &prepareBooleanRows{}, nil
+func boolCount(value bool) int {
+	if value {
+		return 1
 	}
-	if strings.Contains(query, "pg_advisory_unlock") {
-		connection.unlocks++
-		if connection.cleanup != nil {
-			return nil, connection.cleanup
-		}
-		return &prepareBooleanRows{}, nil
-	}
-	connection.lookups++
-	return connection.lockFailureConnection.QueryContext(ctx, query, args)
-}
-
-func (connection *prepareFailureConnection) ExecContext(context.Context, string, []driver.NamedValue) (driver.Result, error) {
-	connection.executions++
-	return nil, errors.New("unexpected SQL execution")
-}
-
-type prepareBooleanRows struct{ consumed bool }
-
-func (*prepareBooleanRows) Columns() []string { return []string{"locked"} }
-func (*prepareBooleanRows) Close() error      { return nil }
-func (rows *prepareBooleanRows) Next(values []driver.Value) error {
-	if rows.consumed {
-		return io.EOF
-	}
-	rows.consumed = true
-	values[0] = true
-	return nil
+	return 0
 }

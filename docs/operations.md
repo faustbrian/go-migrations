@@ -47,23 +47,40 @@ and revalidate complete history before retrying or recovering.
 Advisory-lock acquisition retains a query failure alongside concurrent caller
 cancellation. Transactional apply/down errors also retain meaningful explicit
 rollback failures; still call `Release` so an uncertain physical session is
-discarded. Already-completed transactions add no cleanup failure. Only errors
-returned by `database/sql` can be preserved: its internal automatic rollback
-does not surface its driver's cleanup error.
+discarded. Already-completed transactions add no cleanup failure, and neither
+does caller cancellation of a statement. Under pgx's default context watcher
+pgx closes the connection, and PostgreSQL ends that session, aborting its
+transaction and dropping its `statement_timeout` and advisory lock, so
+rollback, timeout restoration and `Release` discard it without reporting a
+cleanup failure. Under `pgconn.CancelRequestContextWatcherHandler`, when the
+cancel request interrupts a statement, PostgreSQL cancels only that statement
+and the session survives; rollback, timeout restoration and unlock then run on
+it and `Release` returns it to the pool. A cancellation that reaches `Commit`,
+or a cancel request that misses the handler's `DeadlineDelay`, still makes pgx
+close the connection, and `Release` discards it. An interrupted commit in
+`InstallFresh` or a command batch also reports `ErrInstallOutcomeUnknown` or
+`ErrCommandOutcomeUnknown`; inspect state before retrying.
+Either way the context error is the only reported cause: migration SQL reports
+`migrations.ErrExecutionFailed`, and other statements such as ledger reads and
+writes, preflight and catalog inspection report `ErrDatabaseOperationFailed`
+with the context error as its only cause. With a live context, SQLSTATE
+`57014` means `statement_timeout` and stays a failure. Unlock and restoration
+failures on a live connection are still reported.
 
-Go's standard `database/sql` commit, rollback, row-close, and connection-close
-APIs cannot accept a context once driver finalization or cleanup begins. Use a
-maintained driver with finite PostgreSQL server and network timeouts, supervise
-the migration process with a hard termination budget, and treat deadline
-expiry during finalization as uncertain until database and ledger state are
+pgx accepts a context for commit, rollback and connection close. Rollback and
+the close that discards an uncertain session run on a detached 30-second
+deadline, so caller cancellation cannot skip them and they cannot block
+forever. Keep finite PostgreSQL server and network timeouts, supervise the
+migration process with a hard termination budget, and treat deadline expiry
+during commit or cleanup as uncertain until database and ledger state are
 inspected.
 
 Ledger reads retain at most 4,097 records and 16 MiB of aggregate text. Schema
 inspection retains at most 10,000 objects, 4 KiB per identity, 1 MiB per
 definition, and 16 MiB of aggregate text. `ErrResourceLimit` identifies these
-fail-closed outcomes. A database driver can allocate the current field before
-the package validates it, so use a maintained driver and retain process memory
-limits.
+fail-closed outcomes. pgx reads the current field into memory before the
+package validates it, so connect only to trusted PostgreSQL endpoints and
+retain process memory limits.
 
 Source loading independently defaults to ten minutes and can be configured
 with a positive `WithSourceTimeout` override. Custom sources and backends must
@@ -110,7 +127,7 @@ upgrade or silently adopt existing state. `ErrInstallOutcomeUnknown` means
 commit or post-commit ownership release was uncertain: stop, reacquire native
 ownership and reconcile the exact original ledger/source before taking another
 action. Never infer rollback from a connection error or blindly replay setup.
-Driver finalization still has the supervision requirements described above.
+Commit and cleanup still have the supervision requirements described above.
 Ordinary `Runner.Up` keeps its per-migration transactions. This API alone does
 not provide a reference exact-plan/resume protocol.
 

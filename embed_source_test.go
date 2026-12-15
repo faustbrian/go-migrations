@@ -8,7 +8,7 @@ import (
 	"testing"
 	"testing/fstest"
 
-	migrations "github.com/faustbrian/go-migrations/v4"
+	migrations "github.com/faustbrian/go-migrations/v5"
 )
 
 const embedMigration = "-- +migrations Up\nCREATE TABLE widgets (id bigint);\n\n-- +migrations Down\nDROP TABLE widgets;\n"
