@@ -48,11 +48,19 @@ Advisory-lock acquisition retains a query failure alongside concurrent caller
 cancellation. Transactional apply/down errors also retain meaningful explicit
 rollback failures; still call `Release` so an uncertain physical session is
 discarded. Already-completed transactions add no cleanup failure, and neither
-does a session that pgx already closed after caller cancellation interrupted
-a statement: PostgreSQL ends that session, aborting its transaction and
-dropping its `statement_timeout` and advisory lock, so rollback, timeout
-restoration and `Release` discard it without reporting a cleanup failure.
-Unlock and restoration failures on a live connection are still reported.
+does caller cancellation of a statement. Under pgx's default context watcher
+pgx closes the connection, and PostgreSQL ends that session, aborting its
+transaction and dropping its `statement_timeout` and advisory lock, so
+rollback, timeout restoration and `Release` discard it without reporting a
+cleanup failure. Under `pgconn.CancelRequestContextWatcherHandler` PostgreSQL
+cancels only the statement and the session survives; rollback, timeout
+restoration and unlock then run on it and `Release` returns it to the pool.
+Either way the context error is the only reported cause: migration SQL reports
+`migrations.ErrExecutionFailed`, and other statements such as ledger reads and
+writes, preflight and catalog inspection report `ErrDatabaseOperationFailed`
+with the context error as its only cause. With a live context, SQLSTATE
+`57014` means `statement_timeout` and stays a failure. Unlock and restoration
+failures on a live connection are still reported.
 
 pgx accepts a context for commit, rollback and connection close. Rollback and
 the close that discards an uncertain session run on a detached 30-second

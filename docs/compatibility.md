@@ -93,9 +93,11 @@ Version 5 drives the PostgreSQL backend with pgx v5 instead of `database/sql`.
 `postgres.New` takes a caller-owned `*pgxpool.Pool` in place of a `*sql.DB`;
 the options, `Backend` methods, command session API and error categories are
 otherwise unchanged. Replace `/v4` with `/v5` in imports and construct the
-backend from the pool the application already owns, for example
-`pgxpool.New(ctx, url)` or the pool behind a `go-postgres` client, instead of
-opening a `database/sql` handle through `github.com/jackc/pgx/v5/stdlib`. The
+backend from a dedicated migration pool, for example `pgxpool.New(ctx, url)`
+or the `Raw()` pool of a dedicated `go-postgres` client, instead of opening a
+`database/sql` handle through `github.com/jackc/pgx/v5/stdlib`. Do not pass
+the application's serving pool: a session-level `SET` in migration SQL
+persists on the connection the pool later hands to other work. The
 module no longer depends on Goose or any `database/sql` driver. Unwrapped
 driver causes are now pgx and pgconn errors; `database/sql` sentinels such as
 `sql.ErrConnDone`, `sql.ErrTxDone` and `driver.ErrBadConn` no longer appear in
@@ -110,11 +112,26 @@ connection, so an unreleased session makes it block. A session whose
 lock, rollback or statement-timeout state is uncertain is closed and removed
 from the pool instead of being returned. Rollback and that close now run on a
 detached 30-second deadline instead of a context-free `database/sql` call.
-When caller cancellation interrupts a statement, pgx closes the connection and
-PostgreSQL ends the session with its transaction, `statement_timeout` and
-advisory lock. Cleanup and `Release` then discard that session without adding
-a cleanup or lock-release failure, so a cancelled `Runner` operation reports
-only the cancellation.
+What happens to the session when caller cancellation interrupts a statement
+depends on the pool's pgx context watcher. With pgx's default handler, pgx
+closes the connection and PostgreSQL ends the session with its transaction,
+`statement_timeout` and advisory lock; cleanup and `Release` discard that
+session without adding a cleanup or lock-release failure. With
+`pgconn.CancelRequestContextWatcherHandler`, PostgreSQL cancels only the
+statement and the session survives; cleanup rolls back, restores
+`statement_timeout`, unlocks and returns the session to the pool.
+
+Either way the caller's context error is the only cause reported. Interrupted
+migration SQL reports `migrations.ErrExecutionFailed` with the context error
+and no driver diagnostic. Any other interrupted statement, such as ledger
+reads and writes, catalog inspection, the fresh-install or command preflight,
+and recovery, reports `postgres.ErrDatabaseOperationFailed` whose
+only cause is the context error: under the cancel-request handler the backend
+replaces PostgreSQL's `57014` `query_canceled` error with the context error
+once the caller's context has ended, matching the default handler. With a live
+context `57014` means `statement_timeout` and stays a database or execution
+failure. A rollback, unlock or restoration failure on a live connection is
+still reported beside the cancellation.
 
 Migration SQL still runs without arguments, so pgx sends it with PostgreSQL's
 simple query protocol and a multi-statement file executes as one request,
