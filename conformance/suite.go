@@ -245,7 +245,7 @@ func Run(t *testing.T, harness Harness) {
 		harness.Exec(t, harness.RemovePartialEffects)
 		source, err := migrations.NewEmbedSource(files, "migrations")
 		if err != nil {
-			t.Fatalf("NewFSSource() error = %v", err)
+			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
 		loaded, err := source.Load(context.Background())
 		if err != nil {

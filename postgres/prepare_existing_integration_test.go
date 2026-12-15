@@ -43,7 +43,7 @@ func TestRunnerUsesExistingLedgerWithoutSchemaCreate(t *testing.T) {
 			}
 			runner := func(source fstest.MapFS) *migrations.Runner {
 				t.Helper()
-				loaded, loadErr := migrations.NewFSSource(integrationSourceFileSystem{files: source}, "migrations")
+				loaded, loadErr := migrations.NewEmbedSource(source, "migrations")
 				if loadErr != nil {
 					t.Fatal(loadErr)
 				}

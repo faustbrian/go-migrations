@@ -71,7 +71,7 @@ func migrate(ctx context.Context, database *sql.DB) error {
 }
 ```
 
-With a go-postgres pool, pass `pool.SQLDB()` as the database. The complete
+With a go-postgres pool (v3.3.0 or later), pass `pool.SQLDB()` as the database. The complete
 [embedded-migrations job](examples/job/main.go) is the compiler-built version. It opens a caller-owned `*sql.DB`, constructs the
 filesystem source, PostgreSQL backend, and runner, inspects the plan, applies
 pending migrations, and reads final status. From a checkout, point it at a

@@ -3,6 +3,7 @@ package migrations
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"testing"
@@ -136,24 +137,48 @@ func TestEmbedFileSystemReadDirChecksCancellationBetweenBatches(t *testing.T) {
 
 	files := fstest.MapFS{}
 	for index := range embedReadDirBatch + 1 {
-		files[string(rune('a'+index%26))+string(rune('a'+index/26))] = &fstest.MapFile{}
+		files[fmt.Sprintf("%06d_step.sql", index+1)] = &fstest.MapFile{}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	canceling := cancelAfterOpenFS{FS: files, cancel: cancel}
-	if _, err := (embedFileSystem{files: canceling}).ReadDir(ctx, ".", SourceDirectoryLimits{
+	defer cancel()
+	counting := &batchCountingFS{FS: files, afterFirstBatch: cancel}
+	_, err := (embedFileSystem{files: counting}).ReadDir(ctx, ".", SourceDirectoryLimits{
 		MaxEntries: 1000, MaxNameBytes: 64, MaxTotalNameBytes: 1 << 20,
-	}); !errors.Is(err, context.Canceled) {
-		t.Errorf("ReadDir(canceled after open) error = %v", err)
+	})
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("ReadDir(canceled after first batch) error = %v, want context.Canceled", err)
+	}
+	if counting.batches != 1 {
+		t.Fatalf("ReadDir read %d batches after cancellation, want 1", counting.batches)
 	}
 }
 
-type cancelAfterOpenFS struct {
+// batchCountingFS wraps the root directory so the test observes each ReadDir
+// batch and can cancel after the first one.
+type batchCountingFS struct {
 	fs.FS
-	cancel context.CancelFunc
+	afterFirstBatch context.CancelFunc
+	batches         int
 }
 
-func (filesystem cancelAfterOpenFS) Open(name string) (fs.File, error) {
+func (filesystem *batchCountingFS) Open(name string) (fs.File, error) {
 	file, err := filesystem.FS.Open(name)
-	filesystem.cancel()
-	return file, err
+	if err != nil {
+		return nil, err
+	}
+	return &batchCountingDir{ReadDirFile: file.(fs.ReadDirFile), owner: filesystem}, nil
+}
+
+type batchCountingDir struct {
+	fs.ReadDirFile
+	owner *batchCountingFS
+}
+
+func (directory *batchCountingDir) ReadDir(count int) ([]fs.DirEntry, error) {
+	directory.owner.batches++
+	entries, err := directory.ReadDirFile.ReadDir(count)
+	if directory.owner.batches == 1 {
+		directory.owner.afterFirstBatch()
+	}
+	return entries, err
 }

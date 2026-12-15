@@ -7,8 +7,11 @@ composition root obtains the underlying `*sql.DB` from its `postgres`
 connection component and passes that standard-library handle to this package.
 Neither library imports the other.
 
-A go-postgres `*postgres.Pool` exposes `SQLDB()`, a `*sql.DB` owned by the
-pool, so a migration job needs no service-local adapter:
+A go-postgres `*postgres.Pool` (go-postgres v3.3.0 and later) exposes
+`SQLDB()`, a `*sql.DB` owned by the pool, so a migration job needs no
+service-local adapter. `SQLDB()` shares the pool's connections, so session
+state a migration changes stays on them for later users; give the migration job
+its own small pool rather than the application's serving pool.
 
 ```go
 //go:embed migrations/*.sql
