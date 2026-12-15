@@ -27,6 +27,7 @@ import (
 
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -109,15 +110,39 @@ func databaseFailure(operation string, cause error) error {
 }
 
 func databaseContextFailure(ctx context.Context, operation string, cause error) error {
-	failure := databaseFailure(operation, cause)
-	if failure == nil {
+	if cause == nil {
 		return nil
 	}
 	if contextErr := ctx.Err(); contextErr != nil {
-		return errors.Join(failure, contextErr)
+		return errors.Join(databaseFailure(operation, callerCancellation(cause, contextErr)), contextErr)
 	}
 
-	return failure
+	return databaseFailure(operation, cause)
+}
+
+// callerCancellation replaces a cancel-request cancellation with the caller's
+// context error once that context has ended. A pool using pgconn's
+// CancelRequestContextWatcherHandler reports the cancellation as SQLSTATE 57014
+// query_canceled; the default handler reports the context error itself. Both
+// handlers then produce the same context-only cause. Joined branches are
+// inspected separately so an independent failure beside the cancellation
+// stays visible. With a live context 57014 is statement_timeout and never
+// reaches this function's replacement.
+func callerCancellation(cause, contextErr error) error {
+	if joined, ok := cause.(interface{ Unwrap() []error }); ok {
+		children := joined.Unwrap()
+		replaced := make([]error, 0, len(children))
+		for _, child := range children {
+			replaced = append(replaced, callerCancellation(child, contextErr))
+		}
+		return errors.Join(replaced...)
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(cause, &pgErr) && pgErr.Code == queryCanceledCode {
+		return contextErr
+	}
+
+	return cause
 }
 
 // Ledger creation, when needed, runs on the advisory-lock connection before history reads.

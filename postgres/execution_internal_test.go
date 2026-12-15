@@ -235,3 +235,42 @@ func TestCancelRequestReportsCallerCancellation(t *testing.T) {
 		})
 	}
 }
+
+// Every database operation, not only migration SQL, reports a cancel-request
+// cancellation as the caller's context error once that context ended, while
+// keeping independent joined failures and statement_timeout on a live context.
+func TestDatabaseContextFailureNormalizesCancelRequest(t *testing.T) {
+	t.Parallel()
+
+	canceled := &pgconn.PgError{Code: queryCanceledCode, Message: "private canceling statement due to user request"}
+	independent := errors.New("private independent failure")
+	done, cancel := context.WithCancel(context.Background())
+	cancel()
+	for _, test := range []struct {
+		name        string
+		ctx         context.Context
+		cause       error
+		onlyContext bool
+		keepsPgErr  bool
+		independent bool
+	}{
+		{name: "caller canceled", ctx: done, cause: canceled, onlyContext: true},
+		{name: "wrapped cancel request", ctx: done, cause: fmt.Errorf("query: %w", canceled), onlyContext: true},
+		{name: "joined independent failure", ctx: done, cause: errors.Join(canceled, independent), independent: true},
+		{name: "statement timeout", ctx: context.Background(), cause: canceled, keepsPgErr: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			t.Parallel()
+			err := databaseContextFailure(test.ctx, "read migration ledger", test.cause)
+			if !errors.Is(err, ErrDatabaseOperationFailed) {
+				t.Fatalf("error = %v, want database operation category", err)
+			}
+			if onlyContextCauses(err) != test.onlyContext || errors.Is(err, context.Canceled) != (test.ctx == done) {
+				t.Fatalf("error = %v, context-only %t, want %t", err, onlyContextCauses(err), test.onlyContext)
+			}
+			if errors.Is(err, canceled) != test.keepsPgErr || errors.Is(err, independent) != test.independent {
+				t.Fatalf("error = %v, kept driver cause %t, independent %t", err, errors.Is(err, canceled), errors.Is(err, independent))
+			}
+		})
+	}
+}
