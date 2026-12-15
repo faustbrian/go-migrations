@@ -29,6 +29,8 @@ func TestSessionPrepareCreatesOnlyOwnedLedgerOnLockConnection(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Acquire() error = %v", err)
 	}
+	mock.ExpectQuery("pg_catalog.pg_class").WithArgs("migrations").
+		WillReturnRows(postgres.NewMockRows([]string{"relkind"}))
 	mock.ExpectExec("^" + regexp.QuoteMeta("CREATE TABLE IF NOT EXISTS public.migrations")).
 		WillReturnResult(postgres.MockResult("SELECT", 0))
 
@@ -53,6 +55,8 @@ func TestSessionOperationTimeoutCancelsLedgerPreparation(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Acquire() error = %v", err)
 	}
+	mock.ExpectQuery("pg_catalog.pg_class").WithArgs("migrations").
+		WillReturnRows(postgres.NewMockRows([]string{"relkind"}))
 	mock.ExpectExec(regexp.QuoteMeta("CREATE TABLE IF NOT EXISTS public.migrations")).
 		WillReturnResult(postgres.MockResult("CREATE TABLE", 0)).
 		WillDelayFor(time.Second)

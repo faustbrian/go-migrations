@@ -6,7 +6,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io/fs"
 	"math"
 	"net/url"
 	"os"
@@ -292,12 +291,9 @@ func TestPostgresEngineConformance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		source, err := migrations.NewFSSource(
-			integrationSourceFileSystem{files: os.DirFS("../testdata/compatibility/v1")},
-			"migrations",
-		)
+		source, err := migrations.NewEmbedSource(os.DirFS("../testdata/compatibility/v1"), "migrations")
 		if err != nil {
-			t.Fatalf("NewFSSource() error = %v", err)
+			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
 		backend, err := migrationpostgres.New(database)
 		if err != nil {
@@ -583,9 +579,9 @@ LIMIT 1
 		if _, err := database.Exec(context.Background(), "DROP TABLE IF EXISTS process_partial"); err != nil {
 			t.Fatalf("remove partial process effect: %v", err)
 		}
-		source, err := migrations.NewFSSource(integrationSourceFileSystem{files: files}, "migrations")
+		source, err := migrations.NewEmbedSource(files, "migrations")
 		if err != nil {
-			t.Fatalf("NewFSSource() error = %v", err)
+			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
 		loaded, err := source.Load(context.Background())
 		if err != nil {
@@ -734,9 +730,9 @@ DROP FUNCTION pause_clean_ledger_update();
 		}
 
 		files := cleanUpdateMigrationFiles()
-		source, err := migrations.NewFSSource(integrationSourceFileSystem{files: files}, "migrations")
+		source, err := migrations.NewEmbedSource(files, "migrations")
 		if err != nil {
-			t.Fatalf("NewFSSource() error = %v", err)
+			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
 		loaded, err := source.Load(context.Background())
 		if err != nil {
@@ -844,9 +840,9 @@ DROP FUNCTION pause_clean_ledger_update();
 		if _, err := database.Exec(context.Background(), "DROP TABLE IF EXISTS partial_effect"); err != nil {
 			t.Fatalf("remove reviewed partial effect: %v", err)
 		}
-		source, err := migrations.NewFSSource(integrationSourceFileSystem{files: files}, "migrations")
+		source, err := migrations.NewEmbedSource(files, "migrations")
 		if err != nil {
-			t.Fatalf("NewFSSource() error = %v", err)
+			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
 		loaded, err := source.Load(context.Background())
 		if err != nil {
@@ -993,11 +989,11 @@ DROP FUNCTION pause_clean_ledger_update();
 
 	t.Run("statement timeout leaves transactional history retryable", func(t *testing.T) {
 		database := isolatedDatabase(t, admin, connectionString, "timeout")
-		source, err := migrations.NewFSSource(integrationSourceFileSystem{files: fstest.MapFS{
+		source, err := migrations.NewEmbedSource(fstest.MapFS{
 			"migrations/000001_sleep.sql": &fstest.MapFile{Data: []byte("-- +migrations Up\nSELECT pg_sleep(1);\n")},
-		}}, "migrations")
+		}, "migrations")
 		if err != nil {
-			t.Fatalf("NewFSSource() error = %v", err)
+			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
 		backend, err := migrationpostgres.New(
 			database,
@@ -1094,9 +1090,9 @@ func newIntegrationRunner(
 ) *migrations.Runner {
 	t.Helper()
 
-	source, err := migrations.NewFSSource(integrationSourceFileSystem{files: files}, "migrations")
+	source, err := migrations.NewEmbedSource(files, "migrations")
 	if err != nil {
-		t.Fatalf("NewFSSource() error = %v", err)
+		t.Fatalf("NewEmbedSource() error = %v", err)
 	}
 	backend, err := migrationpostgres.New(
 		database,
@@ -1112,58 +1108,6 @@ func newIntegrationRunner(
 	}
 
 	return runner
-}
-
-type integrationSourceFileSystem struct {
-	files fs.FS
-}
-
-func (filesystem integrationSourceFileSystem) ReadDir(
-	ctx context.Context,
-	root string,
-	limits migrations.SourceDirectoryLimits,
-) ([]migrations.SourceEntry, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	entries, err := fs.ReadDir(filesystem.files, root)
-	if err != nil {
-		return nil, err
-	}
-	if len(entries) > limits.MaxEntries {
-		return nil, migrations.ErrSourceLimit
-	}
-	converted := make([]migrations.SourceEntry, 0, len(entries))
-	totalNameBytes := 0
-	for _, entry := range entries {
-		name := entry.Name()
-		if len(name) > limits.MaxNameBytes || len(name) > limits.MaxTotalNameBytes-totalNameBytes {
-			return nil, migrations.ErrSourceLimit
-		}
-		totalNameBytes += len(name)
-		converted = append(converted, migrations.SourceEntry{Name: name, Directory: entry.IsDir()})
-	}
-
-	return converted, ctx.Err()
-}
-
-func (filesystem integrationSourceFileSystem) ReadFile(
-	ctx context.Context,
-	name string,
-	maxBytes int,
-) ([]byte, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	contents, err := fs.ReadFile(filesystem.files, name)
-	if err != nil {
-		return nil, err
-	}
-	if len(contents) > maxBytes {
-		return nil, migrations.ErrInvalidEncoding
-	}
-
-	return contents, ctx.Err()
 }
 
 func isolatedDatabase(

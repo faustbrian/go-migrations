@@ -54,7 +54,9 @@ func readOwnedLedger(bounded context.Context, database transactionBeginner, name
 	}()
 	var kind string
 	err = tx.QueryRow(bounded, `SELECT c.relkind::text FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' AND c.relname='`+ledgerName(namespace)+`'`).Scan(&kind)
-	if errors.Is(err, pgx.ErrNoRows) {
+	// A joined driver failure is not an empty result, even if one cause is
+	// ErrNoRows. Keep those failures visible instead of reporting empty history.
+	if err == pgx.ErrNoRows { //nolint:errorlint // a joined driver failure is not an empty result, so only the plain sentinel matches
 		return nil, nil
 	}
 	if err != nil {

@@ -7,37 +7,43 @@ composition root obtains the underlying `*pgxpool.Pool` from its `postgres`
 connection component and passes that pgx pool to this package. Neither library
 imports the other; both depend only on `github.com/jackc/pgx/v5`.
 
-Until `postgres` publishes a stable pool-handle interface, keep the adapter
-service-local:
+A go-postgres `*postgres.Pool` exposes `Raw()`, the native `*pgxpool.Pool` it
+owns, so a migration job needs no service-local adapter. A migration session
+changes session state such as `statement_timeout` on its leased connection and
+discards a connection whose state is uncertain, so give the migration job its
+own small pool rather than the application's serving pool.
 
 ```go
-type PoolProvider interface {
-	Pool() *pgxpool.Pool
-}
+//go:embed migrations/*.sql
+var migrationFiles embed.FS
 
-func migrationRunner(
-	provider PoolProvider,
-	files migrations.SourceFileSystem,
-) (*migrations.Runner, error) {
-	source, err := migrations.NewFSSource(files, "migrations")
+func migrate(ctx context.Context, pool *gopostgres.Pool) error {
+	source, err := migrations.NewEmbedSource(migrationFiles, "migrations")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	backend, err := postgres.New(provider.Pool())
+	backend, err := postgres.New(pool.Raw())
 	if err != nil {
-		return nil, err
+		return err
 	}
-
-	return migrations.NewRunner(source, backend)
+	runner, err := migrations.NewRunner(source, backend)
+	if err != nil {
+		return err
+	}
+	_, err = runner.Up(ctx)
+	return err
 }
 ```
 
-Adapt the method name to the service's actual `postgres` wrapper; do not add
-that wrapper type to this module's public API. The migration backend does not
-take ownership of the `*pgxpool.Pool`. The job closes the higher-level
-connection component after the runner completes. Each migration session holds
-one pooled connection until release, so the pool must allow it alongside any
-other work the job runs at the same time.
+Here `postgres` is this module's backend package and `gopostgres` is
+`github.com/faustbrian/go-postgres/v3`. The migration backend does not take
+ownership of the `*pgxpool.Pool`; shutting down the go-postgres pool closes it
+after the runner completes. `Raw()` bypasses the wrapper's acquisition bounds
+and observations. Each migration session holds one pooled connection until
+release, and pgxpool waits for leased connections when it closes, so release
+every session before shutdown and size the pool for the sessions the job runs
+at the same time. Any other connection wrapper works the same way by passing
+its `*pgxpool.Pool`.
 
 Do not pass an application transaction to the runner. The PostgreSQL backend
 owns transaction boundaries so schema SQL and ledger state remain atomic. Keep

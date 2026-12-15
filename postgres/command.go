@@ -167,7 +167,7 @@ func (s *CommandSession) ReadLedger(ctx context.Context, namespace string) ([]mi
 		return nil, err
 	}
 	defer finish()
-	return readOwnedLedger(bounded, s.owned.connection, namespace, s.taint)
+	return readOwnedLedger(bounded, s.owned.connection, namespace, s.taint) //nolint:nilaway // begin returned without error, which requires a non-nil session with an owned connection
 }
 
 // Called only while the native operation gate owns session state.
@@ -184,7 +184,7 @@ func (s *CommandSession) ReadProgress(ctx context.Context, id string) (CommandPr
 		return CommandProgress{}, false, err
 	}
 	defer finish()
-	stored, exists, err := readNativeCommand(bounded, s.owned.connection, id)
+	stored, exists, err := readNativeCommand(bounded, s.owned.connection, id) //nolint:nilaway // begin returned without error, which requires a non-nil session with an owned connection
 	if err != nil || !exists {
 		return CommandProgress{}, exists, err
 	}

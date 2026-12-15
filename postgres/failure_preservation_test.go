@@ -95,12 +95,12 @@ func TestTransactionalOperationsPreserveExplicitRollbackFailure(t *testing.T) {
 					if statement {
 						original = migrations.ErrExecutionFailed
 					}
-					if !errors.Is(err, original) || errors.Is(err, pgx.ErrTxClosed) || errors.Is(err, cleanupFailure) != (cleanup == cleanupFailure) {
+					if !errors.Is(err, original) || errors.Is(err, pgx.ErrTxClosed) || errors.Is(err, cleanupFailure) != (cleanup == cleanupFailure) { //nolint:errorlint // cleanup and cleanupFailure are the same test variable; identity selects the case
 						t.Fatalf("operation/cleanup causes were not preserved: %v", err)
 					}
 					assertPrivateFailureRedacted(t, err)
 					mock.ExpectQuery("pg_advisory_unlock").WillReturnRows(postgres.NewMockRows([]string{"unlocked"}).AddRow(true))
-					if cleanup == cleanupFailure {
+					if cleanup == cleanupFailure { //nolint:errorlint // cleanup and cleanupFailure are the same test variable; identity selects the case
 						mock.ExpectClose()
 					}
 					if err := session.Release(context.Background()); err != nil {
@@ -118,7 +118,7 @@ func TestTransactionalOperationsPreserveExplicitRollbackFailure(t *testing.T) {
 
 func assertPrivateFailureRedacted(t *testing.T, err error) {
 	t.Helper()
-	for _, format := range []string{"%v", "%+v", "%#v"} {
+	for _, format := range []string{"%v", "%+v", "%#v", "%q"} {
 		if strings.Contains(fmt.Sprintf(format, err), "private") {
 			t.Fatalf("format %s disclosed a driver diagnostic", format)
 		}

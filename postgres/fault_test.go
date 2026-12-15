@@ -43,7 +43,7 @@ func TestDatabaseFailureKeepsClassificationOutOfCauseTree(t *testing.T) {
 		if !errors.Is(err, ErrDatabaseOperationFailed) || !errors.Is(err, cause) {
 			t.Fatal("stable or original cause classification was lost")
 		}
-		if errors.Unwrap(err) != cause {
+		if errors.Unwrap(err) != cause { //nolint:errorlint // the single original cause must be exactly the unwrapped error
 			t.Error("classification marker obscured the original single cause")
 		}
 		for _, format := range []string{"%s", "%q", "%v", "%+v", "%#v"} {
@@ -300,6 +300,8 @@ func TestBackendAndLockFailuresAreExplicit(t *testing.T) {
 		t.Fatalf("New() error = %v", err)
 	}
 	prepareSession, prepareMock := faultSession(t, 0)
+	prepareMock.ExpectQuery("pg_catalog.pg_class").WithArgs("migrations").
+		WillReturnRows(NewMockRows([]string{"relkind"}))
 	prepareMock.ExpectExec("CREATE TABLE IF NOT EXISTS public.migrations").WillReturnError(fault)
 	if err := prepareSession.Prepare(context.Background()); !errors.Is(err, fault) {
 		t.Fatalf("Prepare() error = %v, want injected fault", err)

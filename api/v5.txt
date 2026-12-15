@@ -236,6 +236,17 @@ type FSSource struct {
     an atomic snapshot. Use immutable deployment artifacts, not a changing
     directory.
 
+func NewEmbedSource(files fs.FS, root string, options ...FSSourceOption) (*FSSource, error)
+    NewEmbedSource constructs an FSSource over an immutable fs.FS, such as
+    an embed.FS or fstest.MapFS, rooted at a valid fs.ValidPath directory.
+    It enforces the directory and file budgets of SourceFileSystem:
+    directory entries are read in bounded batches, and file sizes are
+    checked through fs.Stat and a limited read before contents are retained.
+    Context cancellation is checked between operations but cannot interrupt a
+    blocking fs.FS call, so use it for compiler-embedded or in-memory files,
+    not for a slow or untrusted disk or network filesystem. Options are those of
+    NewFSSource.
+
 func NewFSSource(sourceFS SourceFileSystem, root string, options ...FSSourceOption) (*FSSource, error)
     NewFSSource constructs a source rooted at a valid fs.ValidPath directory of
     at most MaxMigrationSourceRootBytes. It borrows sourceFS without invoking

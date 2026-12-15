@@ -7,6 +7,13 @@ and Semantic Versioning.
 
 These changes form the v5.0.0 major.
 
+### Added
+
+- `NewEmbedSource(fs.FS, root, options...)` builds an `FSSource` over an
+  immutable `fs.FS` such as an `embed.FS`, enforcing the directory and file
+  budgets of `SourceFileSystem`. It replaces the hand-written embed adapter
+  that migration jobs copied; the job example now uses it.
+
 ### Changed
 
 - Drive the PostgreSQL backend with pgx v5. `postgres.New` takes a
@@ -66,6 +73,20 @@ These changes form the v5.0.0 major.
   `database/sql` and `go-sqlmock` dependencies. Migration SQL runs directly on
   the session's pgx transaction or lock connection with the same redacted
   execution errors.
+
+## 4.0.1 - 2026-11-01
+
+### Fixed
+
+- Prepare an existing PostgreSQL runner ledger without requiring schema
+  `CREATE` after bootstrap privileges have been revoked. Inspect the exact
+  default or namespaced relation under the acquired advisory lock; reject
+  non-table relations and preserve catalog failures. Missing ledgers still
+  require creation privileges, and ledger history, migration privileges,
+  checksums, timeouts and separate installation/command APIs are unchanged.
+- Preserve independent catalog failures joined with `sql.ErrNoRows` in runner
+  preparation and read-only ledger discovery instead of treating them as an
+  absent ledger. Cleanup failures and redacted error categories remain visible.
 
 ## 4.0.0 - 2026-10-22
 

@@ -235,7 +235,7 @@ func PlanDown(available []Migration, records []Record, count uint64) (Plan, erro
 
 	steps := make([]Step, 0, count)
 	for index := len(available) - 1; index >= 0 && uint64(len(steps)) < count; index-- {
-		migration := available[index]
+		migration := available[index] //nolint:nilaway // the loop index is bounded by len(available), so a nil slice is never indexed
 		if _, exists := applied[migration.Version()]; !exists {
 			continue
 		}

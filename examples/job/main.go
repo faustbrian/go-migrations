@@ -10,7 +10,6 @@ import (
 	"embed"
 	"errors"
 	"fmt"
-	"io/fs"
 	"log"
 	"os"
 	"time"
@@ -41,7 +40,7 @@ func run(ctx context.Context) error {
 	}
 	defer pool.Close()
 
-	source, err := migrations.NewFSSource(embeddedSourceFileSystem{files: migrationFiles}, "migrations")
+	source, err := migrations.NewEmbedSource(migrationFiles, "migrations")
 	if err != nil {
 		return fmt.Errorf("create migration source: %w", err)
 	}
@@ -85,61 +84,6 @@ func run(ctx context.Context) error {
 	}
 
 	return nil
-}
-
-// Compiler-owned files are already immutable and bounded by the application
-// artifact. fs helpers materialize before checking size and cannot interrupt
-// arbitrary I/O; do not copy this adapter for an untrusted network/disk source.
-type embeddedSourceFileSystem struct {
-	files embed.FS
-}
-
-func (filesystem embeddedSourceFileSystem) ReadDir(
-	ctx context.Context,
-	root string,
-	limits migrations.SourceDirectoryLimits,
-) ([]migrations.SourceEntry, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	entries, err := fs.ReadDir(filesystem.files, root)
-	if err != nil {
-		return nil, err
-	}
-	if len(entries) > limits.MaxEntries {
-		return nil, migrations.ErrSourceLimit
-	}
-	converted := make([]migrations.SourceEntry, 0, len(entries))
-	totalNameBytes := 0
-	for _, entry := range entries {
-		name := entry.Name()
-		if len(name) > limits.MaxNameBytes || len(name) > limits.MaxTotalNameBytes-totalNameBytes {
-			return nil, migrations.ErrSourceLimit
-		}
-		totalNameBytes += len(name)
-		converted = append(converted, migrations.SourceEntry{Name: name, Directory: entry.IsDir()})
-	}
-
-	return converted, ctx.Err()
-}
-
-func (filesystem embeddedSourceFileSystem) ReadFile(
-	ctx context.Context,
-	name string,
-	maxBytes int,
-) ([]byte, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	contents, err := fs.ReadFile(filesystem.files, name)
-	if err != nil {
-		return nil, err
-	}
-	if len(contents) > maxBytes {
-		return nil, migrations.ErrInvalidEncoding
-	}
-
-	return contents, ctx.Err()
 }
 
 // This example logs only fixed backend formatting. Do not unwrap driver causes
