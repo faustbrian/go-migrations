@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "entries": [
+    {
+      "rule_id": "sentinel-error-comparison",
+      "path": "postgres/ledger_discovery.go",
+      "message_key": "sentinel-comparison",
+      "source_fingerprint": "9ddb4d378bc1d57fc080b1f172adfac15cdb143d50da2d441e847d8560bb75ff",
+      "count": 1
+    },
+    {
+      "rule_id": "sql-value-interpolation",
+      "path": "postgres/ledger_discovery.go",
+      "message_key": "sql-value-interpolation",
+      "source_fingerprint": "7dc890efa4559bd7e5641337d769923c0917aa4959bf66dc9848b15b0a7377eb",
+      "count": 1
+    }
+  ]
+}
