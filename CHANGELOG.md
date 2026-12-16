@@ -5,6 +5,8 @@ and Semantic Versioning.
 
 ## Unreleased
 
+## 5.0.1 - 2026-12-16
+
 ### Changed
 
 - Stop requiring testcontainers. The PostgreSQL integration tests now use the
