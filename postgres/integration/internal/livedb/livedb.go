@@ -66,7 +66,7 @@ func IsolatedDatabase(t *testing.T, ctx context.Context) (*pgxpool.Pool, *pgxpoo
 		if err != nil || port < 1 || port > 65535 {
 			t.Fatal("explicit disposable PostgreSQL port required")
 		}
-		// #nosec G304 G703 -- the test operator names this credential file through
+		// #nosec G304,G703 -- the test operator names this credential file through
 		// MIGRATION_DISCOVERY_PASSWORD_FILE to select a disposable local server.
 		password, err := os.ReadFile(passwordFile)
 		if err != nil || len(password) < 32 || len(password) > 128 {
@@ -91,8 +91,10 @@ func IsolatedDatabase(t *testing.T, ctx context.Context) (*pgxpool.Pool, *pgxpoo
 	if _, err := root.Exec(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
 		t.Fatal("cannot create isolated fixture database")
 	}
+	// The drop runs after the test's context may have ended, so detach it
+	// from cancellation and give it its own bound.
 	t.Cleanup(func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
 		if _, err := root.Exec(cleanup, `DROP DATABASE "`+name+`"`); err != nil {
 			t.Error("isolated fixture database cleanup failed")
