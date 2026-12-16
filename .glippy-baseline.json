@@ -2,6 +2,55 @@
   "schema_version": 2,
   "entries": [
     {
+      "rule_id": "context/no-background",
+      "path": "conformance/suite.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "dd4dd060d1068db52a51ddcb8f840c0d49ba16ce834119f631542797a262cd46",
+      "count": 18
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "examples/job/main.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "55f8d7b59799085fb05a85b0e4cab8f2c92fabde83009292d70baf7f4a9dda04",
+      "count": 1
+    },
+    {
+      "rule_id": "lifecycle/no-process-control",
+      "path": "examples/job/main.go",
+      "message_key": "noprocesscontrol",
+      "source_fingerprint": "396a682128610b325b844e7357a5efe119c65002a9ded721a3da472824951da2",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "postgres/backend.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "1d1a1bf7eea96bbbaebbba719e053c0e79bedf29d29171ea087f72a482db2d06",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "postgres/backend.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "6dae94166f51dee461c3cc1598259a3a11de14389a35b033d1e1e0fe895282c5",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "postgres/backend.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "be76ecb9e8d4dab4608f588ee96f7cbabf276a172a9e5cef7e87aa97db5c7cc0",
+      "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "postgres/fresh_install.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "febeb6590288b2b37bf1abb3df729f4ba589e52b436f454d803d6a292e6c7463",
+      "count": 1
+    },
+    {
       "rule_id": "sentinel-error-comparison",
       "path": "postgres/ledger_discovery.go",
       "message_key": "sentinel-comparison",
@@ -14,6 +63,13 @@
       "message_key": "sql-value-interpolation",
       "source_fingerprint": "7dc890efa4559bd7e5641337d769923c0917aa4959bf66dc9848b15b0a7377eb",
       "count": 1
+    },
+    {
+      "rule_id": "context/no-background",
+      "path": "runner.go",
+      "message_key": "nobackground",
+      "source_fingerprint": "b1a0b2eefcd6a49f16cbcecd59fa93012196d0b0337930410f88446a038016a8",
+      "count": 4
     }
   ]
 }
