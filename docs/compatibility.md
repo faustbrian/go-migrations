@@ -89,6 +89,16 @@ Roll back by reverting the consumer revision as a whole.
 
 ## v4 to v5
 
+Version 4 is no longer fixed. In v4.0.0 through v4.1.0 the PostgreSQL backend
+discards a session whose advisory-lock, rollback or statement-timeout state is
+uncertain by returning `driver.ErrBadConn` from `sql.Conn.Raw`. When the
+`*sql.DB` comes from pgx `stdlib.OpenDBFromPool`, as a go-postgres pool's
+`SQLDB()` does, that only returns the connection to the `pgxpool.Pool`. A later
+user of the pool can then receive a session that still carries a migration
+`statement_timeout` or holds the migration advisory lock. Version 5 removes the
+connection from the pool and closes it, so PostgreSQL ends the session; move
+to v5.0.0 or later rather than running v4 on a shared pool.
+
 Version 5 drives the PostgreSQL backend with pgx v5 instead of `database/sql`.
 `postgres.New` takes a caller-owned `*pgxpool.Pool` in place of a `*sql.DB`;
 the options, `Backend` methods, command session API and error categories are
