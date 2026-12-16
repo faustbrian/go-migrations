@@ -68,7 +68,11 @@ golib mutation --module . --package postgres
 
 Run adjacent Make commands in one disposable-cache session as shown above.
 `make check` and `make ci` run the bounded contract with the declared PostgreSQL
-fixture and `integration` tag; they are not Docker- or database-free. Both also
+service and `integration` tag; they are not Docker- or database-free. The
+integration tests do not start a server themselves, so the module does not
+require testcontainers: they use the disposable server named by
+`POSTGRES_URL`, which golib's service exports. To run them alone, start one in
+Docker with `make -f verification/package.mk live-integration`. Both also
 retain the cheap engine-boundary script, which rejects `database/sql`, its
 driver adapters, other database drivers and the retired Goose engine in Go
 imports, `go.mod`, the public API snapshot and the owned ledger.
@@ -96,8 +100,9 @@ Full checks retain all four declared fuzz targets at 10000x/20m each, the
 module gates. Real integration tests retain engine conformance and
 transaction/ledger assertions. The scheduled carrier uses the shared bounded
 route, not an automatic full campaign. A separate CI job runs the PostgreSQL
-integration suite and the `testdata/interop` v4/v5 harness on PostgreSQL 14
-through 18; set `POSTGRES_VERSION` to reproduce one major locally. Online
+integration suite through that target and the `testdata/interop` v4/v5
+harness on PostgreSQL 14 through 18; set `POSTGRES_VERSION` to reproduce one
+major locally. Online
 specification checking fetches authority/errata sources when applicable.
 Release rehearsal can run locally. Report unavailable or failing commands;
 bounded checks alone do not establish release qualification.

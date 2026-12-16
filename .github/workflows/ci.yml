@@ -60,11 +60,13 @@ jobs:
         with:
           go-version-file: .go-version
           cache: false
+      # The integration tests take their server from POSTGRES_URL instead of
+      # starting one, so this script starts a server of this major.
       - name: Integration suite
         env:
           GOWORK: 'off'
           POSTGRES_VERSION: ${{ matrix.postgres }}
-        run: go test -tags integration -count=1 -timeout 25m ./postgres
+        run: make -f verification/package.mk live-integration
       - name: v4/v5 interoperability
         env:
           GOWORK: 'off'

@@ -97,9 +97,7 @@
         "github.com/faustbrian/go-service/integration/reference-durability"
       ],
       "external_runtime_dependencies": [
-        "github.com/jackc/pgx/v5",
-        "github.com/testcontainers/testcontainers-go",
-        "github.com/testcontainers/testcontainers-go/modules/postgres"
+        "github.com/jackc/pgx/v5"
       ],
       "required_services": [
         "postgresql"

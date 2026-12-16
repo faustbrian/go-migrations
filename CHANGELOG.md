@@ -5,6 +5,13 @@ and Semantic Versioning.
 
 ## Unreleased
 
+### Changed
+
+- Stop requiring testcontainers. The PostgreSQL integration tests now use the
+  disposable server named by `POSTGRES_URL` instead of starting one, so
+  consumers no longer get testcontainers and its Docker client in their module
+  graph. No import path or API changes.
+
 ## 5.0.0 - 2026-12-15
 
 ### Changed

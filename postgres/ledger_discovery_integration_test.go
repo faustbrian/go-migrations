@@ -7,19 +7,12 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"net"
-	"net/url"
-	"os"
-	"strconv"
-	"strings"
 	"testing"
 	"time"
 
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 type ledgerDiscoverySource struct{ step migrations.Migration }
@@ -31,8 +24,9 @@ func (s ledgerDiscoverySource) Load(ctx context.Context) ([]migrations.Migration
 	return []migrations.Migration{s.step}, nil
 }
 
-// MIG-04 uses only an explicit disposable loopback cluster. PostgreSQL rejects
-// DDL on the read-only pool, including the legacy Status preparation path.
+// MIG-04 uses an isolated database on the disposable loopback server that
+// liveServerURL requires. PostgreSQL rejects DDL on the read-only pool,
+// including the legacy Status preparation path.
 func TestReadLedgerAgainstReadOnlyPostgreSQL(t *testing.T) {
 	ctx, stop := context.WithTimeout(context.Background(), 20*time.Second)
 	defer stop()
@@ -44,59 +38,15 @@ func TestReadLedgerAgainstReadOnlyPostgreSQL(t *testing.T) {
 	assertReadOnlyDiscovery(t, ctx, admin, readonly, reader)
 }
 
-// Each caller owns a unique database on the explicitly authorized disposable
-// cluster; no test can install schema into another test's ledger.
+// Each caller owns a unique database on the disposable server named by
+// POSTGRES_URL; no test can install schema into another test's ledger.
 func isolatedMigrationDatabase(t *testing.T, ctx context.Context) (*pgxpool.Pool, *pgxpool.Pool) {
 	t.Helper()
-	portText, passwordFile := os.Getenv("MIGRATION_DISCOVERY_POSTGRES_PORT"), os.Getenv("MIGRATION_DISCOVERY_PASSWORD_FILE")
-	var u url.URL
-	if portText == "" && passwordFile == "" {
-		// Standard native/CI runs use the existing container boundary. Explicit
-		// local fixture inputs remain an all-or-nothing opt-in, never fallback
-		// from an invalid or partially configured external connection.
-		var credential [32]byte
-		if _, err := rand.Read(credential[:]); err != nil {
-			t.Fatal("cannot create disposable credential")
-		}
-		version := os.Getenv("POSTGRES_VERSION")
-		if version == "" {
-			version = "18"
-		}
-		container, err := tcpostgres.Run(ctx, "postgres:"+version+"-alpine",
-			tcpostgres.WithDatabase("migrations_test"), tcpostgres.WithUsername("postgres"),
-			tcpostgres.WithPassword(hex.EncodeToString(credential[:])), tcpostgres.BasicWaitStrategies())
-		clear(credential[:])
-		if container != nil {
-			testcontainers.CleanupContainer(t, container)
-		}
-		if err != nil {
-			t.Fatal("cannot start disposable migration container")
-		}
-		dsn, err := container.ConnectionString(ctx, "sslmode=disable")
-		if err != nil {
-			t.Fatal("disposable migration connection unavailable")
-		}
-		parsed, err := url.Parse(dsn)
-		if err != nil {
-			t.Fatal("disposable migration connection rejected")
-		}
-		u = *parsed
-	} else {
-		port, err := strconv.Atoi(portText)
-		if err != nil || port < 1 || port > 65535 {
-			t.Fatal("explicit disposable PostgreSQL port required")
-		}
-		password, err := os.ReadFile(passwordFile)
-		if err != nil || len(password) < 32 || len(password) > 128 {
-			t.Fatal("disposable PostgreSQL credential required")
-		}
-		u = url.URL{Scheme: "postgres", Host: net.JoinHostPort("127.0.0.1", portText), Path: "/migrations_test", User: url.UserPassword("postgres", strings.TrimSpace(string(password)))}
-		clear(password)
+	config, err := pgxpool.ParseConfig(liveServerURL(t))
+	if err != nil {
+		t.Fatal("POSTGRES_URL is not a valid PostgreSQL connection string")
 	}
-	q := u.Query()
-	q.Set("sslmode", "disable")
-	u.RawQuery = q.Encode()
-	root, err := pgxpool.New(ctx, u.String())
+	root, err := pgxpool.NewWithConfig(ctx, config)
 	if err != nil {
 		t.Fatal("cannot open fixture owner")
 	}
@@ -110,14 +60,16 @@ func isolatedMigrationDatabase(t *testing.T, ctx context.Context) (*pgxpool.Pool
 		t.Fatal("cannot create isolated fixture database")
 	}
 	t.Cleanup(func() {
-		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		// The drop runs after the test's context may have ended.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		defer cancel()
-		if _, err := root.Exec(cleanup, `DROP DATABASE "`+name+`"`); err != nil {
+		if _, err := root.Exec(cleanup, `DROP DATABASE "`+name+`" WITH (FORCE)`); err != nil {
 			t.Error("isolated fixture database cleanup failed")
 		}
 	})
-	u.Path = "/" + name
-	admin, err := pgxpool.New(ctx, u.String())
+	isolated := config.Copy()
+	isolated.ConnConfig.Database = name
+	admin, err := pgxpool.NewWithConfig(ctx, isolated)
 	if err != nil {
 		t.Fatal("cannot open disposable fixture")
 	}
@@ -125,11 +77,9 @@ func isolatedMigrationDatabase(t *testing.T, ctx context.Context) (*pgxpool.Pool
 	if err := admin.Ping(ctx); err != nil {
 		t.Fatal("disposable fixture unavailable")
 	}
-	// Pass the startup setting directly: libpq-style URL parsing preserves
-	// literal '+' characters instead of form-decoding option-string spaces.
-	q.Set("default_transaction_read_only", "on")
-	u.RawQuery = q.Encode()
-	readonly, err := pgxpool.New(ctx, u.String())
+	readonlyConfig := isolated.Copy()
+	readonlyConfig.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	readonly, err := pgxpool.NewWithConfig(ctx, readonlyConfig)
 	if err != nil {
 		t.Fatal("cannot open read-only fixture")
 	}
