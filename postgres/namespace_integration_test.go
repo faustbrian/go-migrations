@@ -1,6 +1,6 @@
 //go:build integration
 
-package integration_test
+package postgres_test
 
 import (
 	"context"
@@ -9,18 +9,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faustbrian/go-migrations/postgres/integration/internal/livedb"
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
 )
 
 type namespaceHistory []migrations.Migration
-
-// namespaceSelector is the namespaced-backend capability the root package's
-// namespace tests also assert.
-type namespaceSelector interface {
-	ForNamespace(string) (*postgres.Backend, error)
-}
 
 func (s namespaceHistory) Load(ctx context.Context) ([]migrations.Migration, error) {
 	if err := ctx.Err(); err != nil {
@@ -32,7 +25,7 @@ func (s namespaceHistory) Load(ctx context.Context) ([]migrations.Migration, err
 func TestNamespaceIndependentHistoriesPostgreSQL(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 40*time.Second)
 	defer cancel()
-	db, readonly := livedb.IsolatedDatabase(t, ctx)
+	db, readonly := isolatedMigrationDatabase(t, ctx)
 	base, _ := postgres.New(db, postgres.WithLockTimeout(100*time.Millisecond))
 	selector, ok := any(base).(namespaceSelector)
 	if !ok {

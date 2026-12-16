@@ -1,8 +1,9 @@
 #!/bin/sh
-# Run the root postgres package's fault-injection integration tests against a
-# disposable PostgreSQL container. Those tests use the backend's unexported
-# pool seam, so they stay in the migrations module, which does not require
-# testcontainers; this script starts the server they need instead.
+# Run the postgres package's integration tests against a disposable
+# PostgreSQL container of POSTGRES_VERSION (default 18), passed to them as
+# POSTGRES_URL, as golib's postgresql service does for `make check`. The
+# module does not start servers itself, so consumers do not inherit
+# testcontainers in their module graph.
 set -eu
 
 root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
@@ -17,7 +18,8 @@ cleanup() {
     fi
     rm -rf "$work"
 }
-trap cleanup EXIT INT TERM
+trap cleanup EXIT
+trap 'cleanup; exit 130' INT TERM
 
 umask 077
 od -An -tx1 -N32 /dev/urandom | tr -d ' \n' > "$work/password"
@@ -38,7 +40,6 @@ until docker exec "$container" pg_isready -U postgres -h 127.0.0.1 >/dev/null 2>
     sleep 1
 done
 
-MIGRATION_FAULT_POSTGRES_PORT="$port" \
-MIGRATION_FAULT_PASSWORD_FILE="$work/password" \
+POSTGRES_URL="postgres://postgres:$(cat "$work/password")@127.0.0.1:${port}/postgres?sslmode=disable" \
 GOWORK=off \
     go test -tags integration -count=1 -timeout 10m ./postgres

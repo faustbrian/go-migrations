@@ -7,10 +7,10 @@ and Semantic Versioning.
 
 ### Changed
 
-- Move the live PostgreSQL integration tests into the non-releasable
-  `postgres/integration` module. The migrations module no longer requires
-  testcontainers, so consumers no longer get it and its Docker client in
-  their module graph. No import path or API changes.
+- Stop requiring testcontainers. The PostgreSQL integration tests now use the
+  disposable server named by `POSTGRES_URL` instead of starting one, so
+  consumers no longer get testcontainers and its Docker client in their module
+  graph. No import path or API changes.
 
 ## 5.0.0 - 2026-12-15
 

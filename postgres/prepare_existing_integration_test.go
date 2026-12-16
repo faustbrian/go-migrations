@@ -1,6 +1,6 @@
 //go:build integration
 
-package integration_test
+package postgres_test
 
 import (
 	"context"
@@ -11,7 +11,6 @@ import (
 	"testing/fstest"
 	"time"
 
-	"github.com/faustbrian/go-migrations/postgres/integration/internal/livedb"
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
 	"github.com/jackc/pgx/v5"
@@ -24,7 +23,7 @@ func TestRunnerUsesExistingLedgerWithoutSchemaCreate(t *testing.T) {
 		t.Run("namespace="+namespace, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 			defer cancel()
-			admin, _ := livedb.IsolatedDatabase(t, ctx)
+			admin, _ := isolatedMigrationDatabase(t, ctx)
 			database, role := existingLedgerOwner(t, ctx, admin)
 			backend, err := postgres.New(database)
 			if err != nil {

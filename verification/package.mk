@@ -10,10 +10,10 @@ engine-boundary:
 interop:
 	cd testdata/interop && GOWORK=off go test -tags integration -count=1 -timeout 15m ./...
 
-.PHONY: fault-integration
+.PHONY: live-integration
 
-# The root postgres package keeps its fault-injection integration tests, which
-# use the unexported pool seam, and takes a disposable server from this script
-# instead of testcontainers. The live suite is the postgres/integration module.
-fault-integration:
-	./scripts/fault-integration.sh
+# The postgres integration tests take their server from POSTGRES_URL. golib's
+# PostgreSQL service provides it in make check; this target starts a server of
+# POSTGRES_VERSION in Docker instead, for the CI matrix and local runs.
+live-integration:
+	./scripts/live-integration.sh

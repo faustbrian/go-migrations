@@ -1,6 +1,6 @@
 //go:build integration
 
-package integration_test
+package postgres_test
 
 import (
 	"bytes"
@@ -20,33 +20,13 @@ import (
 	"github.com/faustbrian/go-migrations/v5/conformance"
 	migrationpostgres "github.com/faustbrian/go-migrations/v5/postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/testcontainers/testcontainers-go"
-	tcpostgres "github.com/testcontainers/testcontainers-go/modules/postgres"
 )
 
 func TestPostgresEngineConformance(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	version := os.Getenv("POSTGRES_VERSION")
-	if version == "" {
-		version = "18"
-	}
-	container, err := tcpostgres.Run(
-		ctx,
-		"postgres:"+version+"-alpine",
-		tcpostgres.WithDatabase("migrations_test"),
-		tcpostgres.WithUsername("migrations"),
-		tcpostgres.WithPassword("migrations"),
-		tcpostgres.BasicWaitStrategies(),
-	)
-	if err != nil {
-		t.Fatalf("start PostgreSQL %s: %v", version, err)
-	}
-	testcontainers.CleanupContainer(t, container)
-	connectionString, err := container.ConnectionString(ctx, "sslmode=disable")
-	if err != nil {
-		t.Fatalf("connection string: %v", err)
-	}
+	connectionString := liveServerURL(t)
+	var err error
 	admin := openDatabase(t, connectionString)
 	var conformanceDatabases sync.Map
 	conformance.Run(t, conformance.Harness{
@@ -276,7 +256,7 @@ func TestPostgresEngineConformance(t *testing.T) {
 
 	t.Run("aligned v1 history appends without rewriting rows", func(t *testing.T) {
 		database := isolatedDatabase(t, admin, connectionString, "historical_ledger")
-		ledgerSQL, err := os.ReadFile("../../testdata/compatibility/v1/ledger.sql")
+		ledgerSQL, err := os.ReadFile("../testdata/compatibility/v1/ledger.sql")
 		if err != nil {
 			t.Fatalf("read historical ledger fixture: %v", err)
 		}
@@ -291,7 +271,7 @@ func TestPostgresEngineConformance(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		source, err := migrations.NewEmbedSource(os.DirFS("../../testdata/compatibility/v1"), "migrations")
+		source, err := migrations.NewEmbedSource(os.DirFS("../testdata/compatibility/v1"), "migrations")
 		if err != nil {
 			t.Fatalf("NewEmbedSource() error = %v", err)
 		}
@@ -922,7 +902,7 @@ DROP FUNCTION pause_clean_ledger_update();
 		expectedDatabase := isolatedDatabase(t, admin, connectionString, "baseline_expected")
 		if _, err := expectedDatabase.Exec(
 			context.Background(),
-			readSQLFixture(t, "../testdata/laravel/exact.sql"),
+			readSQLFixture(t, "testdata/laravel/exact.sql"),
 		); err != nil {
 			t.Fatalf("install exact Laravel fixture: %v", err)
 		}
@@ -963,7 +943,7 @@ DROP FUNCTION pause_clean_ledger_update();
 				)
 				if _, err := database.Exec(
 					context.Background(),
-					readSQLFixture(t, "../testdata/laravel/"+test.fixture),
+					readSQLFixture(t, "testdata/laravel/"+test.fixture),
 				); err != nil {
 					t.Fatalf("install Laravel fixture: %v", err)
 				}

@@ -1,6 +1,6 @@
 //go:build integration
 
-package integration_test
+package postgres_test
 
 import (
 	"context"
@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/faustbrian/go-migrations/postgres/integration/internal/livedb"
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
 	"github.com/jackc/pgx/v5/pgconn"
@@ -90,7 +89,7 @@ func assertSessionReturnedClean(t *testing.T, ctx context.Context, pool *pgxpool
 func TestPgxCancelRequestTransactionalApplyIsPureCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	fixture, _ := livedb.IsolatedDatabase(t, ctx)
+	fixture, _ := isolatedMigrationDatabase(t, ctx)
 	pool := cancelRequestPool(t, ctx, fixture)
 	backend, err := postgres.New(pool, postgres.WithLockTimeout(5*time.Second), postgres.WithStatementTimeout(time.Minute))
 	if err != nil {
@@ -129,7 +128,7 @@ func TestPgxCancelRequestTransactionalApplyIsPureCancellation(t *testing.T) {
 func TestPgxCancelRequestFreshPreflightIsPureCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	fixture, _ := livedb.IsolatedDatabase(t, ctx)
+	fixture, _ := isolatedMigrationDatabase(t, ctx)
 	pool := cancelRequestPool(t, ctx, fixture)
 	backend, err := postgres.New(pool, postgres.WithLockTimeout(5*time.Second), postgres.WithOperationTimeout(30*time.Second))
 	if err != nil {
@@ -156,7 +155,7 @@ func TestPgxCancelRequestFreshPreflightIsPureCancellation(t *testing.T) {
 func TestPgxCancelRequestLedgerReadIsPureCancellation(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
-	fixture, _ := livedb.IsolatedDatabase(t, ctx)
+	fixture, _ := isolatedMigrationDatabase(t, ctx)
 	pool := cancelRequestPool(t, ctx, fixture)
 	backend, err := postgres.New(pool, postgres.WithLockTimeout(5*time.Second))
 	if err != nil {

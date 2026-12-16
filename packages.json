@@ -61,18 +61,6 @@
       "coverage_required": true,
       "build_required": true,
       "build_tags": []
-    },
-    {
-      "module_directory": "postgres/integration",
-      "directory": "internal/livedb",
-      "name": "livedb",
-      "import_path": "github.com/faustbrian/go-migrations/postgres/integration/internal/livedb",
-      "kind": "test support",
-      "production": false,
-      "executable": false,
-      "coverage_required": false,
-      "build_required": true,
-      "build_tags": []
     }
   ]
 }

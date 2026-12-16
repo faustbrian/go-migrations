@@ -1,14 +1,15 @@
 //go:build integration
 
-package integration_test
+package postgres_test
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"testing"
 	"time"
 
-	"github.com/faustbrian/go-migrations/postgres/integration/internal/livedb"
 	migrations "github.com/faustbrian/go-migrations/v5"
 	"github.com/faustbrian/go-migrations/v5/postgres"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,12 +29,77 @@ func (s ledgerDiscoverySource) Load(ctx context.Context) ([]migrations.Migration
 func TestReadLedgerAgainstReadOnlyPostgreSQL(t *testing.T) {
 	ctx, stop := context.WithTimeout(context.Background(), 20*time.Second)
 	defer stop()
-	admin, readonly := livedb.IsolatedDatabase(t, ctx)
+	admin, readonly := isolatedMigrationDatabase(t, ctx)
 	reader, err := postgres.New(readonly, postgres.WithOperationTimeout(time.Second))
 	if err != nil {
 		t.Fatal(err)
 	}
 	assertReadOnlyDiscovery(t, ctx, admin, readonly, reader)
+}
+
+// Each caller owns a unique database on the disposable server named by
+// POSTGRES_URL; no test can install schema into another test's ledger.
+func isolatedMigrationDatabase(t *testing.T, ctx context.Context) (*pgxpool.Pool, *pgxpool.Pool) {
+	t.Helper()
+	config, err := pgxpool.ParseConfig(liveServerURL(t))
+	if err != nil {
+		t.Fatal("POSTGRES_URL is not a valid PostgreSQL connection string")
+	}
+	root, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal("cannot open fixture owner")
+	}
+	t.Cleanup(root.Close)
+	var nonce [8]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		t.Fatal("cannot name isolated database")
+	}
+	name := "discovery_" + hex.EncodeToString(nonce[:])
+	if _, err := root.Exec(ctx, `CREATE DATABASE "`+name+`"`); err != nil {
+		t.Fatal("cannot create isolated fixture database")
+	}
+	t.Cleanup(func() {
+		// The drop runs after the test's context may have ended.
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		defer cancel()
+		if _, err := root.Exec(cleanup, `DROP DATABASE "`+name+`" WITH (FORCE)`); err != nil {
+			t.Error("isolated fixture database cleanup failed")
+		}
+	})
+	isolated := config.Copy()
+	isolated.ConnConfig.Database = name
+	admin, err := pgxpool.NewWithConfig(ctx, isolated)
+	if err != nil {
+		t.Fatal("cannot open disposable fixture")
+	}
+	t.Cleanup(admin.Close)
+	if err := admin.Ping(ctx); err != nil {
+		t.Fatal("disposable fixture unavailable")
+	}
+	readonlyConfig := isolated.Copy()
+	readonlyConfig.ConnConfig.RuntimeParams["default_transaction_read_only"] = "on"
+	readonly, err := pgxpool.NewWithConfig(ctx, readonlyConfig)
+	if err != nil {
+		t.Fatal("cannot open read-only fixture")
+	}
+	t.Cleanup(readonly.Close)
+	return admin, readonly
+}
+
+// clonePool opens another pool on the same disposable fixture so contenders
+// and fault clients use exactly that database. A positive maxConns caps it.
+func clonePool(t *testing.T, ctx context.Context, db *pgxpool.Pool, maxConns int32) *pgxpool.Pool {
+	t.Helper()
+	config := db.Config()
+	if maxConns > 0 {
+		config.MaxConns = maxConns
+	}
+	pool, err := pgxpool.NewWithConfig(ctx, config)
+	if err != nil {
+		t.Fatal("cannot clone disposable fixture pool")
+	}
+	t.Cleanup(pool.Close)
+	return pool
 }
 
 func assertReadOnlyDiscovery(t *testing.T, ctx context.Context, admin, readonly *pgxpool.Pool, reader *postgres.Backend) {
