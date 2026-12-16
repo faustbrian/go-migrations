@@ -24,8 +24,9 @@ func (s ledgerDiscoverySource) Load(ctx context.Context) ([]migrations.Migration
 	return []migrations.Migration{s.step}, nil
 }
 
-// MIG-04 uses only an explicit disposable loopback cluster. PostgreSQL rejects
-// DDL on the read-only pool, including the legacy Status preparation path.
+// MIG-04 uses an isolated database on the disposable loopback server that
+// liveServerURL requires. PostgreSQL rejects DDL on the read-only pool,
+// including the legacy Status preparation path.
 func TestReadLedgerAgainstReadOnlyPostgreSQL(t *testing.T) {
 	ctx, stop := context.WithTimeout(context.Background(), 20*time.Second)
 	defer stop()

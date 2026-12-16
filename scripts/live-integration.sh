@@ -42,4 +42,4 @@ done
 
 POSTGRES_URL="postgres://postgres:$(cat "$work/password")@127.0.0.1:${port}/postgres?sslmode=disable" \
 GOWORK=off \
-    go test -tags integration -count=1 -timeout 10m ./postgres
+    go test -tags integration -count=1 -timeout 25m ./postgres

@@ -5,6 +5,8 @@ package postgres_test
 import (
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"math"
 	"net/url"
@@ -225,7 +227,7 @@ func TestPostgresEngineConformance(t *testing.T) {
 		if _, err := setupDatabase.Exec(context.Background(), "CREATE SCHEMA shadow"); err != nil {
 			t.Fatalf("create shadow schema: %v", err)
 		}
-		connectionURL, err := url.Parse(databaseURL(t, connectionString, "test_search_path"))
+		connectionURL, err := url.Parse(setupDatabase.Config().ConnString())
 		if err != nil {
 			t.Fatalf("parse search-path connection string: %v", err)
 		}
@@ -343,7 +345,7 @@ func TestPostgresEngineConformance(t *testing.T) {
 
 	t.Run("concurrent processes serialize", func(t *testing.T) {
 		database := isolatedDatabase(t, admin, connectionString, "process_concurrent")
-		childURL := databaseURL(t, connectionString, "test_process_concurrent")
+		childURL := database.Config().ConnString()
 		commands := []*exec.Cmd{
 			migrationHelperCommand(childURL, "concurrent"),
 			migrationHelperCommand(childURL, "concurrent"),
@@ -383,7 +385,7 @@ func TestPostgresEngineConformance(t *testing.T) {
 		if err != nil {
 			t.Fatalf("acquire owner session: %v", err)
 		}
-		childURL := databaseURL(t, connectionString, "test_lock_wait_crash")
+		childURL := database.Config().ConnString()
 		command := migrationHelperCommand(childURL, "concurrent")
 		var output bytes.Buffer
 		command.Stdout = &output
@@ -505,7 +507,7 @@ LIMIT 1
 
 	t.Run("process termination leaves recoverable dirty state", func(t *testing.T) {
 		database := isolatedDatabase(t, admin, connectionString, "process_crash")
-		childURL := databaseURL(t, connectionString, "test_process_crash")
+		childURL := database.Config().ConnString()
 		command := migrationHelperCommand(childURL, "crash")
 		var output bytes.Buffer
 		command.Stdout = &output
@@ -582,7 +584,7 @@ LIMIT 1
 
 	t.Run("process termination rolls back transactional statement and ledger", func(t *testing.T) {
 		database := isolatedDatabase(t, admin, connectionString, "transaction_crash")
-		childURL := databaseURL(t, connectionString, "test_transaction_crash")
+		childURL := database.Config().ConnString()
 		command := migrationHelperCommand(childURL, "transaction-crash")
 		var output bytes.Buffer
 		command.Stdout = &output
@@ -668,7 +670,7 @@ FOR EACH ROW EXECUTE FUNCTION pause_clean_ledger_update();
 			t.Fatalf("install clean-update crash trigger: %v", err)
 		}
 
-		childURL := databaseURL(t, connectionString, "test_clean_update_crash")
+		childURL := database.Config().ConnString()
 		command := migrationHelperCommand(childURL, "clean-update-crash")
 		var output bytes.Buffer
 		command.Stdout = &output
@@ -1090,6 +1092,11 @@ func newIntegrationRunner(
 	return runner
 }
 
+// isolatedDatabase creates a database for one test or subtest and drops it
+// when that test finishes. A random suffix keeps the name unique, so repeated
+// runs against one server, such as golib's race, coverage and mutation runs
+// or -count=2, never collide with an earlier database. Use the returned
+// pool's ConnString to reach the same database from a child process.
 func isolatedDatabase(
 	t *testing.T,
 	admin *pgxpool.Pool,
@@ -1098,10 +1105,38 @@ func isolatedDatabase(
 ) *pgxpool.Pool {
 	t.Helper()
 
-	name := "test_" + strings.ReplaceAll(suffix, "-", "_")
-	if _, err := admin.Exec(context.Background(), "CREATE DATABASE "+name); err != nil {
+	label := strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			return r
+		case r >= 'A' && r <= 'Z':
+			return r + ('a' - 'A')
+		default:
+			return '_'
+		}
+	}, suffix)
+	// "test_" + label + "_" + 16 hex digits stays within PostgreSQL's 63-byte
+	// identifier limit.
+	if len(label) > 41 {
+		label = label[:41]
+	}
+	var nonce [8]byte
+	if _, err := rand.Read(nonce[:]); err != nil {
+		t.Fatalf("name database: %v", err)
+	}
+	name := "test_" + label + "_" + hex.EncodeToString(nonce[:])
+	if _, err := admin.Exec(context.Background(), `CREATE DATABASE "`+name+`"`); err != nil {
 		t.Fatalf("create database %s: %v", name, err)
 	}
+	// Registered before the pool opens, so it runs after the pool closes.
+	t.Cleanup(func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if _, err := admin.Exec(ctx, `DROP DATABASE "`+name+`" WITH (FORCE)`); err != nil {
+			t.Errorf("drop database %s: %v", name, err)
+		}
+	})
+
 	return openDatabase(t, databaseURL(t, connectionString, name))
 }
 
