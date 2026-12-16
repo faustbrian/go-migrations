@@ -5,6 +5,15 @@ and Semantic Versioning.
 
 ## Unreleased
 
+### Security
+
+- Version 4 is no longer supported. In v4.0.0 through v4.1.0 a discarded
+  session whose lock or setting state is uncertain only returns to the
+  `pgxpool.Pool` when the `*sql.DB` comes from pgx `stdlib.OpenDBFromPool`,
+  so a later user of the pool can inherit a migration `statement_timeout` or
+  the advisory lock. Version 5.0.0 and later close such sessions. See the
+  [compatibility guide](docs/compatibility.md#v4-to-v5).
+
 ## 5.0.1 - 2026-12-16
 
 ### Changed

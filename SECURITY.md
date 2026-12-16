@@ -5,9 +5,16 @@
 The latest published `v1` and `v2` releases receive security fixes. The `v2`
 line is published as `v2.0.0` at `github.com/faustbrian/go-migrations/v2`.
 The latest published `v3` release at `github.com/faustbrian/go-migrations/v3`
-and the latest published `v4` release at
-`github.com/faustbrian/go-migrations/v4` are supported. The `v5` line at
-`github.com/faustbrian/go-migrations/v5` becomes supported once published.
+and the `v5` line at `github.com/faustbrian/go-migrations/v5` are supported.
+
+The `v4` line at `github.com/faustbrian/go-migrations/v4` receives no further
+fixes. In v4.0.0 through v4.1.0 the PostgreSQL backend cannot destroy a
+session whose lock or setting state is uncertain when its `*sql.DB` comes from
+pgx `stdlib.OpenDBFromPool`: discarding it only returns the connection to the
+`pgxpool.Pool`, so a later user of that pool can receive a session that still
+carries a migration `statement_timeout` or the advisory lock. Move to v5.0.0
+or later, which closes such sessions; see the
+[compatibility guide](docs/compatibility.md#v4-to-v5).
 Supported release lines are listed here and in the compatibility
 documentation.
 
