@@ -4,7 +4,7 @@
 
 1. Read [`AGENTS.md`](AGENTS.md) and the affected package's docs.
 2. Run the affected package's deterministic tests as described below.
-3. Identify owned dependencies and reverse dependants in `modules.json`.
+3. Inspect direct consumers when changing a public or composition contract.
 4. Preserve unrelated work and generated/corpus provenance.
 
 ## Changes
@@ -24,8 +24,7 @@ the affected stable decision entries, and complete the Specification Decisions
 section of the pull request template. An unresolved interpretation or stale
 source pin is release-blocking; peer behavior cannot silently select policy.
 
-Selected full/release mutation gates must finish with zero surviving viable
-mutants; mutation is not an ordinary local or pull-request prerequisite.
+Mutation testing is optional and local, not a pull-request prerequisite.
 
 Do not add package-local workflows, permanent replacements, machine-specific
 paths, bypass flags, broad mutation exclusions, or aggregate quality metrics
@@ -51,74 +50,43 @@ boundary changes, using a disposable cache for each bounded session:
 
 The deterministic command executes fuzz seeds/corpus, not active fuzzing.
 It omits `integration` tests and does not qualify live PostgreSQL semantics.
-Install the verified public v2.5.1 binary archive for your platform from
-[go-library-tools releases](https://github.com/faustbrian/go-library-tools/releases/tag/v2.5.1),
-checking `checksums.txt` against `.golib.yaml` and the archive against that
-checksum set. Put the extracted `golib` binary on `PATH`; do not build Tools
-from source. CI verifies the same public release while checking out its pinned
-reusable workflow source.
 
-```bash
-make inventory
-make check
-make ci
-make specification-check
-golib mutation --module . --package postgres
-```
+`scripts/check.sh` runs the same checks as CI: `go vet`, `go test -race` with
+the `integration` tag, the glippy lint configured in `.glippy.toml`,
+govulncheck and gosec. Tool versions are pinned in `tools/go.mod`, so the Go
+toolchain is the only prerequisite. Run one step with `scripts/check.sh test`
+(or `vet`, `lint`, `vuln`, `gosec`). `API_BASE=<commit> scripts/check.sh api`
+fails on incompatible API changes since that commit; CI runs it against the
+pull request's base.
 
-Run adjacent Make commands in one disposable-cache session as shown above.
-`make check` and `make ci` run the bounded contract with the declared PostgreSQL
-service and `integration` tag; they are not Docker- or database-free. The
-integration tests do not start a server themselves, so the module does not
+The integration tests do not start a server themselves, so the module does not
 require testcontainers: they use the disposable server named by
-`POSTGRES_URL`, which golib's service exports. To run them alone, start one in
-Docker with `make -f verification/package.mk live-integration`. Both also
-retain the cheap engine-boundary script, which rejects `database/sql`, its
-driver adapters, other database drivers and the retired Goose engine in Go
-imports, `go.mod`, the public API snapshot and the owned ledger.
-CI requires that guard and shared CI to succeed. CI also validates repository/
-cohesion structure. Specification checking is offline unless requested online.
-One targeted `postgres` test operation runs once with a two-minute timeout:
-contended gate and busy-session cancellation must return the context error,
-and canceled release must preserve the owned connection/session. These are
-deterministic gate/ownership assertions, not manufactured goroutine races or
-live locking proof. Base-free checks run seeds/corpus; changed-source CI
-selects causal active fuzz smoke. Optional mutation is limited to one package,
-one worker and a twenty-minute deadline.
+`POSTGRES_URL`, which CI provides as a service container. To run them alone,
+start one in Docker with `scripts/live-integration.sh`. CI also runs the cheap
+engine-boundary script, `scripts/check-engine-boundary.sh`, which rejects
+`database/sql`, its driver adapters, other database drivers and the retired
+Goose engine in Go imports, `go.mod`, the public API snapshot and the owned
+ledger, the `testdata/interop` v4/v5 harness, and a 10000x fuzz smoke for each
+of the four fuzz targets. A separate CI job runs the PostgreSQL integration
+suite and the `testdata/interop` harness on PostgreSQL 14 through 18; set
+`POSTGRES_VERSION` to reproduce one major locally. Report unavailable or
+failing commands.
 
-Select full qualification and release rehearsal explicitly:
+glippy accepts the existing findings recorded in `.glippy-baseline.json`; new
+findings fail. Fix a finding, or suppress it inline with
+`//glippy:ignore <rule> <reason>`. Regenerate the baseline after fixing
+findings with:
 
 ```bash
-make check-full
-make specification-check-online
-golib api check
-golib release dry-run --module .
+GOWORK=off go tool -modfile=tools/go.mod glippy lint --config=.glippy.toml --generate-baseline=.glippy-baseline.json ./...
 ```
 
-Full checks retain all four declared fuzz targets at 10000x/20m each, the
-100ms benchmark operation, the original engine-boundary operation and all
-module gates. Real integration tests retain engine conformance and
-transaction/ledger assertions. The scheduled carrier uses the shared bounded
-route, not an automatic full campaign. A separate CI job runs the PostgreSQL
-integration suite through that target and the `testdata/interop` v4/v5
-harness on PostgreSQL 14 through 18; set `POSTGRES_VERSION` to reproduce one
-major locally. Online
-specification checking fetches authority/errata sources when applicable.
-Release rehearsal can run locally. Report unavailable or failing commands;
-bounded checks alone do not establish release qualification.
+Secret scanning runs gitleaks with `.gitleaks.toml`. Reviewed false positives
+go in `.gitleaksignore` as exact finding fingerprints.
 
 ## Adding A Module
 
 Follow [repository structure policy](AGENTS.md#repository-structure). New modules
-require an explicit purpose, ownership boundary, dependency review, package
-catalog entry, full quality gates, documentation, changelog, license, security
-policy, compatibility plan, and release dry-run.
-
-## Source Documentation
-
-Install the checksum-pinned public verifier declared in `.golib.yaml`.
-`make source-docs-check` validates objective Go comment, marker, link and
-generated-producer structure; `make check`, `make check-full` and `make ci`
-require it before their existing checks. Shared CI runs the same strict
-contract and includes its result in Required. This is structural enforcement,
-not a substitute for source-truth review or behavioral verification.
+require an explicit purpose, ownership boundary, dependency review, full
+quality gates, documentation, changelog, license, security policy and
+compatibility plan.

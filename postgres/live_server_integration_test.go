@@ -12,9 +12,9 @@ import (
 
 // liveServerURL returns the disposable PostgreSQL server the integration tests
 // use. POSTGRES_URL names a role that may create and drop databases on a
-// server no other work uses. golib's declared postgresql service exports it
-// for `make check`, and `make -f verification/package.mk live-integration`
-// starts a server of POSTGRES_VERSION in Docker and sets it. The module
+// server no other work uses. The CI service container exports it for
+// scripts/check.sh, and scripts/live-integration.sh starts a server of
+// POSTGRES_VERSION in Docker and sets it. The module
 // deliberately does not start servers itself, so consumers do not inherit
 // testcontainers and its Docker client in their module graph.
 //
