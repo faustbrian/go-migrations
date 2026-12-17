@@ -1094,8 +1094,8 @@ func newIntegrationRunner(
 
 // isolatedDatabase creates a database for one test or subtest and drops it
 // when that test finishes. A random suffix keeps the name unique, so repeated
-// runs against one server, such as golib's race, coverage and mutation runs
-// or -count=2, never collide with an earlier database. Use the returned
+// runs against one server, such as separate race and plain test runs or
+// -count=2, never collide with an earlier database. Use the returned
 // pool's ConnString to reach the same database from a child process.
 func isolatedDatabase(
 	t *testing.T,

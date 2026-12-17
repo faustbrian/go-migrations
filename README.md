@@ -2,9 +2,6 @@
 
 [![CI](https://github.com/faustbrian/go-migrations/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/faustbrian/go-migrations/actions/workflows/ci.yml)
 [![CodeQL](https://img.shields.io/badge/CodeQL-required-blue)](https://github.com/faustbrian/go-migrations/actions/workflows/ci.yml)
-[![Coverage](https://img.shields.io/badge/coverage-risk_selected-blue)](CONTRIBUTING.md#verification)
-[![Mutation](https://img.shields.io/badge/mutation-optional_local%2Fselected_scheduled-blue)](CONTRIBUTING.md#verification)
-[![Documentation](https://img.shields.io/badge/docs-checked_in_CI-blue)](docs/)
 [![Go Reference](https://pkg.go.dev/badge/github.com/faustbrian/go-migrations/v5.svg)](https://pkg.go.dev/github.com/faustbrian/go-migrations/v5)
 [![Release](https://img.shields.io/github/v/release/faustbrian/go-migrations?sort=semver)](https://github.com/faustbrian/go-migrations/releases)
 [![Go](https://img.shields.io/badge/go-1.27.0-00ADD8?logo=go)](https://go.dev/)
@@ -259,22 +256,15 @@ maintainer references. The v5
 [support guide](SUPPORT.md), and [private security-reporting process](SECURITY.md)
 cover the remaining adoption paths.
 
-For ecosystem-wide selection and ownership guidance, see the versioned
-[Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/README.md)
-and its [Persistence and durability family](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/design-language.md#package-families-and-selection).
-
 ## Development
 
-`make check` and `make ci` use the published tool pinned in `.golib.yaml` for
-bounded verification with PostgreSQL fixtures, the `integration` tag and
-deterministic operation-gate cancellation/session-ownership assertions. The
-cheap engine-boundary guard, which keeps `database/sql`, other drivers and
-the retired Goose engine out of the module, remains required locally and in CI.
-Base-free checks run fuzz seeds; changed-source CI selects active smoke.
-`make check-full` retains all explicit full campaigns. Scheduled CI uses the
-shared bounded route. See [contributor verification](CONTRIBUTING.md#verification)
-for standalone tests, public installation, disposable-cache sessions and
-explicit release rehearsal; local gate tests do not prove live PostgreSQL locks.
+`scripts/check.sh` runs the same checks as CI, with the `integration` tag; the
+integration tests need a disposable PostgreSQL server in `POSTGRES_URL`, which
+CI provides. The cheap engine-boundary guard, which keeps `database/sql`, other
+drivers and the retired Goose engine out of the module, remains required
+locally and in CI. See [contributor verification](CONTRIBUTING.md#verification)
+for standalone tests, disposable-cache sessions and the PostgreSQL version
+matrix; local gate tests do not prove live PostgreSQL locks.
 
 ## License
 
@@ -284,8 +274,3 @@ explicit release rehearsal; local gate tests do not prove live PostgreSQL locks.
 ## Documentation navigation
 
 [Complete documentation map](docs/README.md#complete-documentation-map) · [Current source package map](docs/package-map.md)
-
-Use the [versioned ecosystem entry](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/README.md) for package
-selection. The [frozen compatibility cohort](https://github.com/faustbrian/go-library-tools/blob/v1.8.4/docs/ecosystem/compatibility-sets.md)
-is separate from current package releases and unpublished source changes.
-Adopting them does not silently update that cohort.

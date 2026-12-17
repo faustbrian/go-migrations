@@ -1,7 +1,7 @@
 #!/bin/sh
 # Run the postgres package's integration tests against a disposable
 # PostgreSQL container of POSTGRES_VERSION (default 18), passed to them as
-# POSTGRES_URL, as golib's postgresql service does for `make check`. The
+# POSTGRES_URL, as the CI service container does for scripts/check.sh. The
 # module does not start servers itself, so consumers do not inherit
 # testcontainers in their module graph.
 set -eu

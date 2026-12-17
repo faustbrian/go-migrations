@@ -1,6 +1,6 @@
 # Documentation
 
-[Repository entry](../README.md) · [Versioned ecosystem](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/README.md)
+[Repository entry](../README.md)
 
 This source contains the v5 `migrations` module for deterministic,
 engine-neutral database migrations with a pgx-driven PostgreSQL backend;
@@ -41,10 +41,6 @@ accepted risks for the v5 boundary.
 - [Support](../SUPPORT.md)
 - [Private security reporting](../SECURITY.md)
 - [License](../LICENSE)
-
-For ecosystem-wide ownership and selection guidance, see the versioned
-[Golib ecosystem index](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/README.md)
-and its [Persistence and durability family](https://github.com/faustbrian/go-library-tools/blob/v1.4.0/docs/ecosystem/design-language.md#package-families-and-selection).
 
 ## Complete documentation map
 
