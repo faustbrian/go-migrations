@@ -30,10 +30,9 @@ coordinated fix, and publish an advisory when affected users can upgrade. See
 [the security architecture](docs/security.md) for the package threat model and
 deployment guidance.
 
-The `go-migrations` maintainers own triage and coordinated remediation. Severity,
-acknowledgement and remediation targets, accepted-risk handling, embargo,
-advisories, reporter privacy and affected-module release procedures follow the
-versioned [ecosystem vulnerability-management policy](https://github.com/faustbrian/go-library-tools/blob/37d4eea85570a6dea1ecdce2f9ec12d1aa02fbfa/docs/ecosystem/security/vulnerability-management.md).
+The `go-migrations` maintainers own triage and coordinated remediation.
+Maintainers assess severity, coordinate a fix and publish a GitHub security
+advisory for confirmed vulnerabilities.
 Response targets are goals, not guarantees of a completed fix or application
 rollout. An advisory identifies affected releases precisely and distinguishes
 published fixes from application-owned schema and deployment changes.
