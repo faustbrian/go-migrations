@@ -167,6 +167,10 @@ blocking forever. Keep finite server and network timeouts plus a supervised
 deployment-process hard deadline, and inspect database and ledger state before
 retry after expiry.
 
+When an offline import must relocate its own history table, see
+[execution in a borrowed transaction](docs/operations.md#importing-history-in-an-existing-transaction).
+That operation does not choose a migration or certify existing history.
+
 The runner starts no goroutines and has no `Close` or `Shutdown` method. The
 caller retains the source, observer, and `*pgxpool.Pool` and must close the pool.
 Concurrent operations are serialized by the backend's advisory lock. An
