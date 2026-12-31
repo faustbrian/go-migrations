@@ -131,6 +131,26 @@ Commit and cleanup still have the supervision requirements described above.
 Ordinary `Runner.Up` keeps its per-migration transactions. This API alone does
 not provide a reference exact-plan/resume protocol.
 
+## Importing history in an existing transaction
+
+Use `postgres.ExecuteTransactionalUp(ctx, tx, step)` only when an offline
+conversion must execute a particular historical step inside the transaction
+that also transforms its original history table. For a new database use
+`InstallFresh`; for a normal upgrade use the runner.
+
+Stop competing runners. Verify the backup, old history, raw source digests
+and target identity before selecting a step. Keep all required locks and a
+bounded deadline on the same connection. Supply only trusted, reviewed SQL.
+The default transaction mode does not prove that the SQL avoids transaction
+control or external effects. The library does not parse the SQL for either.
+
+The call executes only the forward text. It does not authenticate the file,
+pick a version, acquire locks, set role or schema, or write a ledger. Record
+the selected history in the same transaction. On any failure stop and roll
+back. If the connection is lost or completion is uncertain, inspect the
+actual ledger and application objects before attempting another conversion.
+Do not log SQL, keys or driver diagnostics.
+
 ## Independent migration owners
 
 Derive a backend with `backend.ForNamespace("outbox")` before constructing the

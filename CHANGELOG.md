@@ -5,6 +5,12 @@ and Semantic Versioning.
 
 ## Unreleased
 
+### Added
+
+- Execute a reviewed forward step in an existing PostgreSQL transaction
+  with `postgres.ExecuteTransactionalUp`. The caller owns locking,
+  history and completion. Existing runners are unchanged.
+
 ### Changed
 
 - Run CI with this repository's own `scripts/check.sh` and standard tools
